@@ -23,7 +23,7 @@ import { hoyIso, lunesDeIso, sumarDiasIso } from "./fechas";
 import { router } from "expo-router";
 import { leerSesion, guardarSesion as guardarSesionDispositivo, borrarSesion } from "./sesion";
 import { leerPreferencias, resumenVencimientos } from "./preferencias";
-import { esRegion, etiquetaRegion } from "./regiones";
+import { esRegion, etiquetaRegion, recetaAplicaARegion } from "./regiones";
 
 // — Estado local efímero (compartido por ambos modos) —
 // Pendientes del registro manual (DES-06/07) y últimos agregados (DES-08).
@@ -93,6 +93,11 @@ async function rf(path, { method = "GET", body, conToken = true } = {}) {
     throw new Error((data && data.error) || "Error " + res.status);
   }
   return data;
+}
+
+function validarSesionCuenta(s) {
+  if (s && s.modo === "cuenta" && s.token) return true;
+  throw new Error("Inicia sesión para continuar.");
 }
 
 async function enCuenta() {
@@ -194,12 +199,13 @@ function siguientePlanPendiente(planes, fecha) {
 
 export async function getInicio() {
   const s = await leerSesion();
-  const hoy = hoyInfo(s && (s.region || (s.user && s.user.region)));
+  const region = s && (s.region || (s.user && s.user.region));
+  const hoy = hoyInfo(region);
   const nombreCompleto = (s && (s.nombre || s.usuario)) || "Usuario";
   const primerNombre = nombreCompleto.split(" ")[0];
   const inicial = primerNombre.charAt(0).toUpperCase() || "U";
 
-  await enCuenta();  // garantiza que hay sesión
+  validarSesionCuenta(s);
 
   const [recetas, planes, despensa, compras, disponibilidad] = await Promise.all([
     rf("/recetas"),
@@ -209,6 +215,7 @@ export async function getInicio() {
     rf("/recetas/disponibilidad").catch(() => []),
   ]);
   const rs = recetas.map(aReceta);
+  const recetasRegionales = rs.filter((receta) => recetaAplicaARegion(receta, region));
   // Se muestra la siguiente comida pendiente del día en orden cronológico. Si
   // no queda ninguna, Inicio adelanta la vista a mañana.
   const fechaHoy = hoyIso();
@@ -218,7 +225,11 @@ export async function getInicio() {
   const plan = planP ? aPlan(planP, rs) : null;
   const shopList = compras.map((c) => ({ ...c, listo: !!c.listo }));
   const pantry = despensa.map(aInsumo);
-  const sugerida = recomendadaParaHoy(rs, disponibilidad, pantry);
+  const idsRegionales = new Set(recetasRegionales.map((receta) => String(receta.id)));
+  const disponibilidadRegional = (disponibilidad || []).filter((estado) =>
+    idsRegionales.has(String(estado.id))
+  );
+  const sugerida = recomendadaParaHoy(recetasRegionales, disponibilidadRegional, pantry);
   const disponibilidadPorId = new Map((disponibilidad || []).map((estado) => [String(estado.id), estado]));
   const preferencias = await leerPreferencias();
   const vencimientos = resumenVencimientos(pantry, preferencias.diasAvisoVencimiento);
@@ -228,7 +239,7 @@ export async function getInicio() {
     primerNombre,
     inicial,
     plan,
-    recetaHoy: plan ? plan.receta : sugerida || rs[0] || null,
+    recetaHoy: plan ? plan.receta : sugerida || recetasRegionales[0] || null,
     sugerida,
     disponibilidadHoy: plan ? disponibilidadPorId.get(String(plan.recetaId)) || null : sugerida || null,
     pantry,
@@ -261,10 +272,15 @@ export async function buscarInsumos(query) {
 
 // — Motor de disponibilidad (P3) —
 export async function getMotor(comida) {
-  await enCuenta();
+  const sesion = await leerSesion();
+  validarSesionCuenta(sesion);
+  const region = sesion && (sesion.region || (sesion.user && sesion.user.region));
   const queryComida = comida ? `?comida=${encodeURIComponent(comida)}` : "";
+  const queryRegion = esRegion(region)
+    ? `${queryComida ? "&" : "?"}region=${encodeURIComponent(region)}`
+    : "";
   const [disponibilidad, favoritos, completas] = await Promise.all([
-    rf("/recetas/disponibilidad" + queryComida),
+    rf("/recetas/disponibilidad" + queryComida + queryRegion),
     rf("/favoritos/ids").catch(() => []),
     rf("/recetas").catch(() => []),
   ]);
@@ -281,13 +297,13 @@ export async function getRecetasPorRegion(region) {
   const qs = "?region=" + encodeURIComponent(region);
   const [lista, disponibilidad] = await Promise.all([
     rf("/recetas" + qs),
-    rf("/recetas/disponibilidad").catch(() => []),
+    rf("/recetas/disponibilidad" + qs).catch(() => []),
   ]);
   const porId = new Map((lista || []).map((receta) => [String(receta.id), aReceta(receta)]));
   return (disponibilidad || [])
     .filter((receta) => {
       const recetaCompleta = porId.get(String(receta.id));
-      return recetaCompleta && recetaCompleta.region === region;
+      return recetaCompleta && recetaAplicaARegion({ ...recetaCompleta, ...receta }, region);
     })
     .map((receta) => ({ ...porId.get(String(receta.id)), ...receta }));
 }

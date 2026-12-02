@@ -4,7 +4,11 @@ const { db, q, hogarDe } = require("../db");
 const { authOpcional, auth } = require("../middleware/auth");
 const { mapReceta, aBase, mismoProducto, textoIngrediente } = require("../utils");
 const { asyncHandler } = require("../middleware/asyncHandler");
-const { validarRegion, agregarFiltroRegion } = require("../regiones");
+const {
+  normalizarRegiones,
+  agregarFiltroRegion,
+  adjuntarRegiones,
+} = require("../regiones");
 
 const router = express.Router();
 const TIPOS_COMIDA = new Set(["desayuno", "almuerzo", "cena", "todas"]);
@@ -25,6 +29,17 @@ function ingredientesDe(recetaId) {
     "SELECT * FROM receta_ingredientes WHERE receta_id = ? ORDER BY orden, id",
     recetaId
   );
+}
+
+async function reemplazarRegiones(tx, recetaId, regiones) {
+  await tx.run("DELETE FROM receta_regiones WHERE receta_id = ?", recetaId);
+  for (const region of regiones) {
+    await tx.run(
+      "INSERT INTO receta_regiones (receta_id, region) VALUES (?, ?) ON CONFLICT DO NOTHING",
+      recetaId,
+      region
+    );
+  }
 }
 
 async function favoritosDe(usuarioId) {
@@ -116,6 +131,7 @@ router.get("/", authOpcional, asyncHandler(async (req, res) => {
     ...args,
     ...paginaArgs
   );
+  const rowsConRegiones = await adjuntarRegiones(rows, q);
 
   res.set("X-Total-Count", String(total));
   res.set("X-Page", String(page));
@@ -128,7 +144,7 @@ router.get("/", authOpcional, asyncHandler(async (req, res) => {
     porReceta.get(i.receta_id).push(i);
   }
   res.json(
-    rows.map((r) =>
+    rowsConRegiones.map((r) =>
       mapReceta(r, { ingredientes: porReceta.get(r.id) || [], favorito: favs.has(r.id) })
     )
   );
@@ -180,14 +196,25 @@ router.get("/disponibilidad", authOpcional, asyncHandler(async (req, res) => {
   if (comida && !["desayuno", "almuerzo", "cena"].includes(comida)) {
     return res.status(400).json({ error: "comida debe ser desayuno, almuerzo o cena" });
   }
+  const filtros = ["publica = TRUE"];
+  const valores = [];
+  if (comida) {
+    filtros.push("(tipo_comida = ? OR tipo_comida = 'todas')");
+    valores.push(comida);
+  }
+  if (req.query.region != null && req.query.region !== "") {
+    try {
+      agregarFiltroRegion(filtros, valores, req.query.region);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  }
   const hogarId = req.user ? await hogarDe(req.user.id) : null;
   const casa = await despensaDelHogar(hogarId);
-  const recetas = comida
-    ? await q.all(
-        "SELECT * FROM recetas WHERE publica = TRUE AND (tipo_comida = ? OR tipo_comida = 'todas')",
-        comida
-      )
-    : await q.all("SELECT * FROM recetas WHERE publica = TRUE");
+  const recetas = await adjuntarRegiones(
+    await q.all(`SELECT * FROM recetas WHERE ${filtros.join(" AND ")}`, ...valores),
+    q
+  );
 
   let salida = await Promise.all(recetas.map(async (r) => {
     const ings = (await ingredientesDe(r.id)).filter((i) => !i.opcional);
@@ -204,6 +231,8 @@ router.get("/disponibilidad", authOpcional, asyncHandler(async (req, res) => {
       nombre: r.titulo,
       tipo_comida: r.tipo_comida,
       imagen: r.imagen,
+      region: r.region,
+      regiones: r.regiones,
       minutos: r.tiempo_preparacion_min,
       porciones: r.porciones,
       precio: r.precio,
@@ -234,7 +263,8 @@ router.get("/disponibilidad", authOpcional, asyncHandler(async (req, res) => {
 
 // GET /api/recetas/:id
 router.get("/:id", authOpcional, asyncHandler(async (req, res) => {
-  const r = await q.get("SELECT * FROM recetas WHERE id = ?", req.params.id);
+  const receta = await q.get("SELECT * FROM recetas WHERE id = ?", req.params.id);
+  const [r] = await adjuntarRegiones(receta ? [receta] : [], q);
   if (!r) return res.status(404).json({ error: "receta no encontrada" });
   const fav = !!(req.user && await q.get(
     "SELECT 1 FROM favoritos WHERE usuario_id = ? AND receta_id = ?",
@@ -247,14 +277,17 @@ router.get("/:id", authOpcional, asyncHandler(async (req, res) => {
 // POST /api/recetas  (crea la receta y sus ingredientes)
 router.post("/", auth, asyncHandler(async (req, res) => {
   const r = req.body || {};
-  let region;
+  let regiones;
   const titulo = r.titulo || r.nombre;
   const tipoComida = r.tipo_comida || "almuerzo";
   try {
-    region = validarRegion(r.region);
+    regiones = normalizarRegiones(
+      Object.prototype.hasOwnProperty.call(r, "regiones") ? r.regiones : r.region
+    );
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
+  const region = regiones.length === 1 ? regiones[0] : null;
   if (!r.id || !titulo) {
     return res.status(400).json({ error: "id y titulo son obligatorios" });
   }
@@ -292,8 +325,13 @@ router.post("/", auth, asyncHandler(async (req, res) => {
       tipoComida
     );
     await insertarIngredientes(tx, r.id, r.ingredientes);
+    await reemplazarRegiones(tx, r.id, regiones);
+    const [receta] = await adjuntarRegiones(
+      [await tx.get("SELECT * FROM recetas WHERE id = ?", r.id)],
+      tx
+    );
     return {
-      receta: await tx.get("SELECT * FROM recetas WHERE id = ?", r.id),
+      receta,
       ingredientes: await tx.all("SELECT * FROM receta_ingredientes WHERE receta_id = ? ORDER BY orden, id", r.id),
     };
   });
@@ -305,12 +343,19 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
   const existente = await q.get("SELECT * FROM recetas WHERE id = ?", req.params.id);
   if (!existente) return res.status(404).json({ error: "receta no encontrada" });
   const r = req.body || {};
-  let region;
-  try {
-    region = validarRegion(r.region);
-  } catch (error) {
-    return res.status(400).json({ error: error.message });
+  const regionesEnviadas = Object.prototype.hasOwnProperty.call(r, "regiones") ||
+    Object.prototype.hasOwnProperty.call(r, "region");
+  let regiones;
+  if (regionesEnviadas) {
+    try {
+      regiones = normalizarRegiones(
+        Object.prototype.hasOwnProperty.call(r, "regiones") ? r.regiones : r.region
+      );
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
   }
+  const region = regiones && regiones.length === 1 ? regiones[0] : null;
   if (r.tipo_comida != null && !TIPOS_COMIDA.has(r.tipo_comida)) {
     return res.status(400).json({ error: "tipo_comida no es válido" });
   }
@@ -342,7 +387,7 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
     (r.tiempo_preparacion_min ?? r.minutos) ?? null,
     r.dificultad ?? null,
     r.precio ?? null,
-    Object.prototype.hasOwnProperty.call(r, "region"),
+    regionesEnviadas,
     region,
     r.distrito ?? null,
     (r.nutri_calorias ?? r.calorias) ?? null,
@@ -356,9 +401,14 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
      req.params.id
     );
     if (!update.changes) return null;
+    if (regionesEnviadas) await reemplazarRegiones(tx, req.params.id, regiones);
     if (Array.isArray(r.ingredientes)) await insertarIngredientes(tx, req.params.id, r.ingredientes);
+    const [receta] = await adjuntarRegiones(
+      [await tx.get("SELECT * FROM recetas WHERE id = ?", req.params.id)],
+      tx
+    );
     return {
-      receta: await tx.get("SELECT * FROM recetas WHERE id = ?", req.params.id),
+      receta,
       ingredientes: await tx.all("SELECT * FROM receta_ingredientes WHERE receta_id = ? ORDER BY orden, id", req.params.id),
     };
   });

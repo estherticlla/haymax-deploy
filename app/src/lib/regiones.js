@@ -15,3 +15,13 @@ export function etiquetaRegion(value) {
 export function valorDeEtiquetaRegion(label) {
   return REGIONES.find((region) => region.label === label)?.value || null;
 }
+
+export function recetaAplicaARegion(receta, region) {
+  if (!esRegion(region)) return true;
+  const regiones = Array.isArray(receta && receta.regiones) && receta.regiones.length
+    ? receta.regiones
+    : receta && receta.region
+      ? [receta.region]
+      : [];
+  return regiones.length === 0 || regiones.includes(region);
+}

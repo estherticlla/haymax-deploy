@@ -3,6 +3,7 @@ const express = require("express");
 const { q } = require("../db");
 const { auth } = require("../middleware/auth");
 const { mapReceta } = require("../utils");
+const { adjuntarRegiones } = require("../regiones");
 const { asyncHandler } = require("../middleware/asyncHandler");
 
 const router = express.Router();
@@ -45,7 +46,8 @@ router.get("/", asyncHandler(async (req, res) => {
      ORDER BY f.guardado_en DESC`,
     req.user.id
   );
-  const salida = await Promise.all(recetas.map(async (r) => mapReceta(r, { ingredientes: await ingredientesDe(r.id), favorito: true })));
+  const recetasConRegiones = await adjuntarRegiones(recetas, q);
+  const salida = await Promise.all(recetasConRegiones.map(async (r) => mapReceta(r, { ingredientes: await ingredientesDe(r.id), favorito: true })));
   res.json(salida);
 }));
 

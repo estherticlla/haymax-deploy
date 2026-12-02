@@ -115,6 +115,7 @@ function mapReceta(r, { ingredientes = [], favorito = false } = {}) {
     dificultad: r.dificultad,
     precio: r.precio,
     region: r.region,
+    regiones: Array.isArray(r.regiones) ? r.regiones : (r.region ? [r.region] : []),
     distrito: r.distrito,
     nutri_calorias: r.nutri_calorias,
     nutri_proteinas: r.nutri_proteinas,

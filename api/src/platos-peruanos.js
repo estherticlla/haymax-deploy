@@ -170,13 +170,14 @@ const categorias = {
 };
 
 const { diasVidaUtilPorProducto } = require("./vida-util");
-const { REGION_POR_RECETA } = require("./regiones");
+const { regionesDeReceta } = require("./regiones");
 
 async function cargarPlatosPeruanos(tx, autorId) {
   const cenas = new Set(["SOPAQUINUA", "CHILCANO", "MENESTRON", "SOPAOLLUCO"]);
   for (const [codigo, titulo, porciones, minutos, precio, lista, pasos, tipoComida, imagen] of platos) {
     const id = `REC-PE-${codigo}`;
-    const region = REGION_POR_RECETA[id] || null;
+    const regiones = regionesDeReceta(id);
+    const region = regiones.length === 1 ? regiones[0] : null;
     const tipo = tipoComida || (cenas.has(codigo) ? "cena" : "almuerzo");
     const creado = await tx.get(
       `INSERT INTO recetas
@@ -194,6 +195,13 @@ async function cargarPlatosPeruanos(tx, autorId) {
         imagen,
         region,
         id
+      );
+    }
+    for (const regionReceta of regiones) {
+      await tx.run(
+        "INSERT INTO receta_regiones (receta_id, region) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        id,
+        regionReceta
       );
     }
     for (const [orden, entrada] of lista.split(';').entries()) {

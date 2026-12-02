@@ -4,8 +4,11 @@ const {
   REGIONES,
   REGION_POR_RECETA,
   validarRegion,
+  normalizarRegiones,
+  regionesDeReceta,
   regionDeRegistro,
   agregarFiltroRegion,
+  adjuntarRegiones,
 } = require("../src/regiones");
 const { cargarPlatosPeruanos, platos } = require("../src/platos-peruanos");
 
@@ -22,13 +25,36 @@ test("el registro nuevo requiere región y la solicitud antigua no deriva una", 
   assert.throws(() => regionDeRegistro({}), /region es obligatoria/);
 });
 
-test("el filtro regional usa igualdad exacta y excluye recetas sin región", () => {
+test("normaliza asociaciones múltiples y evita duplicados", () => {
+  assert.deepEqual(normalizarRegiones(["costa", "selva", "costa"]), ["costa", "selva"]);
+  assert.deepEqual(regionesDeReceta("REC-CEVICHE"), ["costa"]);
+  assert.deepEqual(normalizarRegiones(null), []);
+  assert.throws(() => normalizarRegiones(["costa", "andina"]), /region debe ser/);
+});
+
+test("el filtro regional incluye recetas clasificadas y las generales", () => {
   const filtros = ["publica = TRUE"];
   const valores = [];
   agregarFiltroRegion(filtros, valores, "sierra");
-  assert.deepEqual(filtros, ["publica = TRUE", "region = ?"]);
-  assert.deepEqual(valores, ["sierra"]);
+  assert.match(filtros[1], /EXISTS/);
+  assert.match(filtros[1], /NOT EXISTS/);
+  assert.match(filtros[1], /recetas\.region IS NULL/);
+  assert.deepEqual(valores, ["sierra", "sierra"]);
   assert.throws(() => agregarFiltroRegion([], [], "andina"), /region debe ser/);
+});
+
+test("adjunta múltiples regiones sin alterar recetas generales", async () => {
+  const consulta = {
+    all: async () => [
+      { receta_id: "R-1", region: "costa" },
+      { receta_id: "R-1", region: "selva" },
+    ],
+  };
+  const recetas = await adjuntarRegiones([
+    { id: "R-1", region: null },
+    { id: "R-2", region: null },
+  ], consulta);
+  assert.deepEqual(recetas.map((receta) => receta.regiones), [["costa", "selva"], []]);
 });
 
 test("el seed solo clasifica los once platos aprobados", async () => {

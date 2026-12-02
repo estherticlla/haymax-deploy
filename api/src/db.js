@@ -1,6 +1,7 @@
 // Pool PostgreSQL, esquema y helpers compartidos de persistencia.
 const { Pool, types } = require("pg");
 const { diasVidaUtilPorProducto } = require("./vida-util");
+const { REGION_POR_RECETA, normalizarRegiones } = require("./regiones");
 require("dotenv").config();
 
 // PostgreSQL bigint/DATE se exponen como tipos JS cómodos para la API.
@@ -112,6 +113,15 @@ DO $$ BEGIN
       ADD CONSTRAINT recetas_region_check CHECK (region IN ('costa','sierra','selva'));
   END IF;
 END $$;
+CREATE TABLE IF NOT EXISTS receta_regiones (
+  receta_id TEXT NOT NULL REFERENCES recetas(id) ON DELETE CASCADE,
+  region TEXT NOT NULL CHECK (region IN ('costa','sierra','selva')),
+  PRIMARY KEY (receta_id, region)
+);
+CREATE INDEX IF NOT EXISTS idx_receta_regiones_region ON receta_regiones(region, receta_id);
+INSERT INTO receta_regiones (receta_id, region)
+SELECT id, region FROM recetas WHERE region IS NOT NULL
+ON CONFLICT DO NOTHING;
 ALTER TABLE recetas
   ADD COLUMN IF NOT EXISTS tipo_comida TEXT NOT NULL DEFAULT 'almuerzo';
 UPDATE recetas
@@ -181,6 +191,22 @@ async function initializeSchema() {
   for (let intento = 0; intento < 20; intento += 1) {
     try {
       const result = await pool.query(SCHEMA);
+      const asociaciones = Object.entries(REGION_POR_RECETA).flatMap(([recetaId, regiones]) =>
+        normalizarRegiones(regiones).map((region) => [recetaId, region])
+      );
+      if (asociaciones.length) {
+        const values = asociaciones
+          .map((_, index) => `($${index * 2 + 1}, $${index * 2 + 2})`)
+          .join(", ");
+        await pool.query(
+          `INSERT INTO receta_regiones (receta_id, region)
+           SELECT m.receta_id, m.region
+           FROM (VALUES ${values}) AS m(receta_id, region)
+           JOIN recetas r ON r.id = m.receta_id
+           ON CONFLICT DO NOTHING`,
+          asociaciones.flat()
+        );
+      }
       const existentes = await pool.query(
         "SELECT id, categoria, nombre, dias_vida_util FROM catalogo_productos"
       );

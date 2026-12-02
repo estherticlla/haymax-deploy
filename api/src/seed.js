@@ -5,7 +5,7 @@ const { db } = require("./db");
 const { lunesDe, sumarDias } = require("./utils");
 const { cargarPlatosPeruanos } = require("./platos-peruanos");
 const { diasVidaUtilPorProducto } = require("./vida-util");
-const { REGION_POR_RECETA } = require("./regiones");
+const { regionesDeReceta } = require("./regiones");
 
 // — Catálogo de productos (ids fijos) —
 const productos = [
@@ -523,7 +523,8 @@ async function seed() {
 
     // 4) Recetas
     for (const r of recetas) {
-      const region = REGION_POR_RECETA[r.id] || null;
+      const regiones = regionesDeReceta(r.id);
+      const region = regiones.length === 1 ? regiones[0] : null;
       await tx.run(
         `INSERT INTO recetas
            (id, titulo, descripcion, imagen, porciones, tiempo_preparacion_min, dificultad, precio,
@@ -538,6 +539,13 @@ async function seed() {
         r.nutri_grasas, r.nutri_fibra, JSON.stringify(r.pasos), rosa.id,
         tiposComidaRecetas[r.id] || "almuerzo"
       );
+      for (const regionReceta of regiones) {
+        await tx.run(
+          "INSERT INTO receta_regiones (receta_id, region) VALUES (?, ?) ON CONFLICT DO NOTHING",
+          r.id,
+          regionReceta
+        );
+      }
     }
 
     // 5) Ingredientes de recetas

@@ -6,6 +6,13 @@ const D = require("../.tmp-test/lib/domain.js");
 const R = require("../.tmp-test/lib/regiones.js");
 const S = require("../.tmp-test/lib/sesion.js");
 
+test("filtra por región, conserva recetas multirregionales y muestra las generales", () => {
+  assert.equal(R.recetaAplicaARegion({ regiones: ["costa", "selva"] }, "selva"), true);
+  assert.equal(R.recetaAplicaARegion({ regiones: ["sierra"] }, "costa"), false);
+  assert.equal(R.recetaAplicaARegion({ regiones: [] }, "costa"), true);
+  assert.equal(R.recetaAplicaARegion({ region: "sierra" }, "costa"), false);
+});
+
 const despensa = () => [
   { id: 1, nombre: "Lomo fino", cantidad: 1, unidad: "kg", fechaVencimiento: "2026-10-25" },
   { id: 2, nombre: "Pollo", cantidad: 300, unidad: "gr", fechaVencimiento: "2026-10-22" },

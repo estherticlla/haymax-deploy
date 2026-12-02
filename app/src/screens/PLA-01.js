@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { View, StyleSheet } from "react-native";
-import { router } from "expo-router";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
@@ -66,6 +65,15 @@ export default function PLA_01({ receta, plan: planId, porciones: porcGuardadas,
 
   const r = data.receta;
   const porc = porciones == null ? (porcGuardadas != null ? Number(porcGuardadas) : r.porciones) : porciones;
+  const cambiarPlato = () => {
+    const fechaPlan = dia ? isoPorChip(dia) : fecha;
+    go("PLA-09", {
+      ...(fechaPlan ? { fecha: fechaPlan } : {}),
+      comida,
+      porciones: String(porc),
+      ...(planId != null ? { planId: String(planId) } : {}),
+    });
+  };
 
   const confirmar = async () => {
     if (guardo) return;
@@ -102,7 +110,7 @@ export default function PLA_01({ receta, plan: planId, porciones: porcGuardadas,
         title={r.nombre}
         sub={`${r.porciones} porciones · ${r.minutos} min`}
         right="Cambiar"
-        onPress={() => router.push({ pathname: "/planificar/[id]", params: { id: String(r.id) } })}
+        onPress={cambiarPlato}
       />
 
       <K.SectionTitle title="¿Para cuándo lo planeas?" />

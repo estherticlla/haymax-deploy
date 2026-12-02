@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Image as ExpoImage } from "expo-image";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { borders, colors, iconSizes, interaction, layout, radius, spacing, typography, shadows } from "../tokens";
 import { anunciar, focoVisible } from "../lib/a11y";
-import { getPlanSemanaDe, eliminarPlan, getMotor, actualizarPlan, planificarPlato } from "../lib/api";
+import { getPlanSemanaDe, eliminarPlan, getMotor, getSesion, actualizarPlan, planificarPlato } from "../lib/api";
 import { resumenIngredientes, soles } from "../lib/domain";
 import { resolverImagen } from "../lib/imagenes";
 import { leerPreferencias, filtrarRecetasPorPreferencias } from "../lib/preferencias";
@@ -45,13 +45,14 @@ function imagenDe(receta) {
   return receta.imagen || receta.imagen_url || receta.imagenUrl || receta.foto_url || receta.foto || null;
 }
 
-export default function PLA_09({ fecha, comida: comidaInicial }) {
+export default function PLA_09({ fecha, comida: comidaInicial, planId: planIdInicial, porciones: porcionesInicial }) {
   const hoy = hoyIso();
   const [offsetSemana, setOffsetSemana] = useState(0);
   const ancla = fecha || hoy;
   const lunesBase = lunesDeIso(ancla);
   const [sel, setSel] = useState(ancla);
   const [comidaActiva, setComidaActiva] = useState(() => comidaSeleccionable(comidaInicial));
+  const [planIdPendiente, setPlanIdPendiente] = useState(planIdInicial == null ? null : String(planIdInicial));
   const [planificandoId, setPlanificandoId] = useState(null);
   const [eliminandoPlanId, setEliminandoPlanId] = useState(null);
   const operacionActiva = useRef(false);
@@ -67,6 +68,26 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
   const [cargandoRecetas, setCargandoRecetas] = useState(true);
   const [errorRecetas, setErrorRecetas] = useState("");
   const lunes = sumarDiasIso(lunesBase, offsetSemana * 7);
+  const regionAnterior = useRef(undefined);
+
+  useFocusEffect(useCallback(() => {
+    let activo = true;
+    getSesion().then((sesion) => {
+      if (!activo) return;
+      const region = sesion && (sesion.region || (sesion.user && sesion.user.region)) || null;
+      if (regionAnterior.current === undefined) {
+        regionAnterior.current = region;
+      } else if (regionAnterior.current !== region) {
+        regionAnterior.current = region;
+        recargar();
+      }
+    }).catch((e) => {
+      if (activo) setErrorRecetas((e && e.message) || "No se pudo actualizar la región.");
+    });
+    return () => {
+      activo = false;
+    };
+  }, [recargar, setErrorRecetas]));
 
   useEffect(() => {
     let activo = true;
@@ -141,6 +162,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
   const planesDia = datos.plan.filter((p) => p.fecha === diaSel);
   const comidaSeleccionada = COMIDAS.find((opcion) => opcion.comida === comidaActiva) || COMIDAS[0];
   const filaSeleccionada = planesDia.find((p) => p.comida === comidaActiva);
+  const planVigente = !!filaSeleccionada || planIdPendiente != null;
   const recetaSeleccionadaId = filaSeleccionada
     ? filaSeleccionada.recetaId ?? filaSeleccionada.receta_id ?? filaSeleccionada.receta?.id
     : null;
@@ -165,26 +187,33 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
 
   const seleccionarReceta = async (receta) => {
     if (operacionActiva.current) return;
-    const yaPlanificado = !!filaSeleccionada;
+    const yaPlanificado = planVigente;
+    const planIdActualizar = planIdPendiente ?? (filaSeleccionada && filaSeleccionada.id);
+    const porcionesDestino = planIdPendiente != null
+      ? Number(porcionesInicial) || receta.porciones || 1
+      : filaSeleccionada
+        ? filaSeleccionada.porciones
+        : Number(porcionesInicial) || receta.porciones || 1;
     operacionActiva.current = true;
     setPlanificandoId(String(receta.id));
     setAviso("");
     try {
-      if (filaSeleccionada) {
-        await actualizarPlan(filaSeleccionada.id, {
+      if (planIdActualizar != null) {
+        await actualizarPlan(planIdActualizar, {
           recetaId: receta.id,
           fecha: diaSel,
           comida: comidaActiva,
-          porciones: filaSeleccionada.porciones,
+          porciones: porcionesDestino,
         });
       } else {
         await planificarPlato({
           recetaId: receta.id,
           fecha: diaSel,
           comida: comidaActiva,
-          porciones: receta.porciones || 1,
+          porciones: porcionesDestino,
         });
       }
+      setPlanIdPendiente(null);
       recargar();
       anunciar(yaPlanificado ? `${receta.nombre} reemplazó el plato seleccionado.` : `${receta.nombre} se agregó a tu plan.`);
     } catch (e) {
@@ -284,7 +313,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
             cobertura={receta.cobertura}
             disponible={receta.disponible}
             precio={receta.precio}
-            yaPlanificado={!!filaSeleccionada}
+            yaPlanificado={planVigente}
             ocupado={ocupado}
             cargando={String(planificandoId) === String(receta.id)}
             onElegir={() => seleccionarReceta(receta)}
@@ -292,10 +321,10 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
               pathname: "/planificar/[id]",
               params: {
                 id: String(receta.id),
-              fecha: diaSel,
-              comida: comidaActiva,
-              planId: filaSeleccionada && filaSeleccionada.id,
-              yaPlanificado: !!filaSeleccionada,
+                fecha: diaSel,
+                comida: comidaActiva,
+                planId: planIdPendiente ?? (filaSeleccionada && filaSeleccionada.id),
+                yaPlanificado: planVigente,
               },
             })}
           />

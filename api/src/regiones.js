@@ -22,6 +22,19 @@ function validarRegion(value, { nullable = true } = {}) {
   return value;
 }
 
+function normalizarRegiones(value) {
+  const valores = Array.isArray(value)
+    ? value
+    : value == null || value === ""
+      ? []
+      : [value];
+  return [...new Set(valores.map((region) => validarRegion(region, { nullable: false })))];
+}
+
+function regionesDeReceta(recetaId) {
+  return normalizarRegiones(REGION_POR_RECETA[recetaId]);
+}
+
 function regionDeRegistro(body) {
   if (Object.prototype.hasOwnProperty.call(body, "region")) {
     return validarRegion(body.region, { nullable: false });
@@ -33,15 +46,54 @@ function regionDeRegistro(body) {
 function agregarFiltroRegion(filtros, valores, value) {
   const region = validarRegion(value);
   if (!region) return null;
-  filtros.push("region = ?");
-  valores.push(region);
+  filtros.push(`(
+    EXISTS (
+      SELECT 1 FROM receta_regiones rr
+      WHERE rr.receta_id = recetas.id AND rr.region = ?
+    )
+    OR (
+      NOT EXISTS (
+        SELECT 1 FROM receta_regiones rr
+        WHERE rr.receta_id = recetas.id
+      )
+      AND (recetas.region = ? OR recetas.region IS NULL)
+    )
+  )`);
+  valores.push(region, region);
   return region;
+}
+
+async function adjuntarRegiones(recetas, consulta) {
+  const lista = Array.isArray(recetas) ? recetas : [];
+  if (!lista.length) return [];
+  const ids = [...new Set(lista.map((receta) => receta.id))];
+  const placeholders = ids.map(() => "?").join(", ");
+  const asociaciones = await consulta.all(
+    `SELECT receta_id, region
+     FROM receta_regiones
+     WHERE receta_id IN (${placeholders})
+     ORDER BY region`,
+    ...ids
+  );
+  const porReceta = new Map();
+  for (const asociacion of asociaciones) {
+    const id = String(asociacion.receta_id);
+    if (!porReceta.has(id)) porReceta.set(id, []);
+    porReceta.get(id).push(asociacion.region);
+  }
+  return lista.map((receta) => ({
+    ...receta,
+    regiones: porReceta.get(String(receta.id)) || (receta.region ? [receta.region] : []),
+  }));
 }
 
 module.exports = {
   REGIONES,
   REGION_POR_RECETA,
   validarRegion,
+  normalizarRegiones,
+  regionesDeReceta,
   regionDeRegistro,
   agregarFiltroRegion,
+  adjuntarRegiones,
 };
