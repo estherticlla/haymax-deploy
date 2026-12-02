@@ -8,5 +8,10 @@
     "skipLibCheck": true,
     "noResolve": true
   },
-  "files": ["../src/lib/domain.js", "../src/data/mock/index.js"]
+  "files": [
+    "../src/lib/domain.js",
+    "../src/lib/regiones.js",
+    "../src/lib/sesion.js",
+    "../src/data/mock/index.js"
+  ]
 }

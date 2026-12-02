@@ -19,9 +19,21 @@ CREATE TABLE IF NOT EXISTS usuarios (
   password_hash TEXT NOT NULL,
   nombre TEXT NOT NULL,
   foto_url TEXT,
+  region TEXT CHECK (region IN ('costa','sierra','selva')),
   distrito TEXT,
   creado_en TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS region TEXT;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'usuarios_region_check'
+      AND conrelid = 'usuarios'::regclass
+  ) THEN
+    ALTER TABLE usuarios
+      ADD CONSTRAINT usuarios_region_check CHECK (region IN ('costa','sierra','selva'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS sesiones_revocadas (
   token_hash TEXT PRIMARY KEY,
@@ -77,6 +89,7 @@ CREATE TABLE IF NOT EXISTS recetas (
   tiempo_preparacion_min INTEGER NOT NULL DEFAULT 0,
   dificultad TEXT NOT NULL DEFAULT 'facil' CHECK (dificultad IN ('facil','media','dificil')),
   precio DOUBLE PRECISION NOT NULL DEFAULT 0,
+  region TEXT CHECK (region IN ('costa','sierra','selva')),
   distrito TEXT,
   nutri_calorias INTEGER NOT NULL DEFAULT 0,
   nutri_proteinas DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -88,6 +101,17 @@ CREATE TABLE IF NOT EXISTS recetas (
   publica BOOLEAN NOT NULL DEFAULT TRUE,
   creado_en TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE recetas ADD COLUMN IF NOT EXISTS region TEXT;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'recetas_region_check'
+      AND conrelid = 'recetas'::regclass
+  ) THEN
+    ALTER TABLE recetas
+      ADD CONSTRAINT recetas_region_check CHECK (region IN ('costa','sierra','selva'));
+  END IF;
+END $$;
 ALTER TABLE recetas
   ADD COLUMN IF NOT EXISTS tipo_comida TEXT NOT NULL DEFAULT 'almuerzo';
 UPDATE recetas

@@ -101,7 +101,7 @@ export default function AJU_01() {
         label={loading ? "Cargando perfil…" : usuario}
         value="Ver perfil"
         onPress={() => go("ACC-04")}
-        hint="Abre tu perfil para editar tus datos personales, foto y distrito"
+        hint="Abre tu perfil para editar tus datos personales, foto y región"
       />
 
       <Text style={styles.section} accessibilityRole="header">Notificaciones</Text>

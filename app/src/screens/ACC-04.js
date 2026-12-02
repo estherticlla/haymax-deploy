@@ -5,7 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
-import DistrictSelect from "../components/DistrictSelect";
+import RegionSelect from "../components/RegionSelect";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
 import { colors, spacing, typography, radius } from "../tokens";
@@ -49,7 +49,7 @@ export default function ACC_04() {
 
 function PerfilForm({ perfil }) {
   const [nombre, setNombre] = useState(perfil.nombre || "");
-  const [distrito, setDistrito] = useState(perfil.distrito || "");
+  const [region, setRegion] = useState(perfil.region || null);
   const [fotoLocal, setFotoLocal] = useState(null);
   const [fotoEliminada, setFotoEliminada] = useState(false);
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
@@ -75,7 +75,7 @@ function PerfilForm({ perfil }) {
     try {
       const payload = {
         nombre: nombre.trim(),
-        distrito: distrito.trim() || null,
+        region,
       };
       if (fotoEliminada && perfil.foto_url) payload.foto_url = null;
       await actualizarPerfil(payload);
@@ -170,12 +170,10 @@ function PerfilForm({ perfil }) {
         </View>
       </View>
 
-      <DistrictSelect
-        label="Distrito"
-        placeholder="Seleccionar"
-        value={distrito}
-        onChange={setDistrito}
-      />
+      <RegionSelect value={region} onChange={setRegion} disabled={guardando} />
+      {!perfil.region ? (
+        <K.Note text="Tu perfil aún no tiene una región. Selecciona una para ver recomendaciones regionales." />
+      ) : null}
 
       {error ? <K.Note text={error} alerta /> : null}
       {guardado ? <K.Note text="Perfil actualizado correctamente." /> : null}

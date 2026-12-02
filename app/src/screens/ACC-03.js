@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View, StyleSheet } from "react-native";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
-import DistrictSelect from "../components/DistrictSelect";
+import RegionSelect from "../components/RegionSelect";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
 import { spacing } from "../tokens";
@@ -14,7 +14,7 @@ export default function ACC_03() {
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [confirmar, setConfirmar] = useState("");
-  const [distrito, setDistrito] = useState("");
+  const [region, setRegion] = useState(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
@@ -32,6 +32,12 @@ export default function ACC_03() {
       setError("Las contraseñas no coinciden.");
       return;
     }
+    if (!region) {
+      const mensaje = "Selecciona una región para crear tu cuenta.";
+      setError(mensaje);
+      anunciar(mensaje);
+      return;
+    }
 
     setCargando(true);
     setError("");
@@ -40,7 +46,7 @@ export default function ACC_03() {
         nombre: nombre.trim(),
         email,
         password: clave,
-        distrito: distrito.trim() || undefined,
+        region,
       });
       anunciar("Cuenta creada. Bienvenida a Haymax");
       go("INI-01");
@@ -108,14 +114,9 @@ export default function ACC_03() {
             autoComplete="new-password"
             textContentType="newPassword"
           />
-          <DistrictSelect
-            label="Distrito (opcional)"
-            placeholder="Selecciona tu distrito"
-            value={distrito}
-            onChange={setDistrito}
-          />
+          <RegionSelect value={region} onChange={setRegion} />
           <K.TextLine
-            text="Usaremos tu distrito para recomendarte recetas y precios típicos de tu zona. Puedes cambiarlo después en tu perfil."
+            text="Usaremos tu región para recomendarte recetas. Puedes cambiarla después en tu perfil."
           />
         </View>
 

@@ -4,6 +4,7 @@ const { db, q, hogarDe } = require("../db");
 const { authOpcional, auth } = require("../middleware/auth");
 const { mapReceta, aBase, mismoProducto, textoIngrediente } = require("../utils");
 const { asyncHandler } = require("../middleware/asyncHandler");
+const { validarRegion, agregarFiltroRegion } = require("../regiones");
 
 const router = express.Router();
 const TIPOS_COMIDA = new Set(["desayuno", "almuerzo", "cena", "todas"]);
@@ -64,15 +65,13 @@ async function insertarIngredientes(tx, recetaId, lista) {
   }
 }
 
-// GET /api/recetas?q=pollo&distrito=Surquillo&dificultad=facil&orden=precio&dir=asc&page=1&limit=20
+// GET /api/recetas?q=pollo&region=costa&dificultad=facil&orden=precio&dir=asc&page=1&limit=20
 // Devuelve un array (compatible con el app); el total va en la cabecera X-Total-Count.
 router.get("/", authOpcional, asyncHandler(async (req, res) => {
-  // 1. Agregamos tipo_comida aquí:
-  const { q: term, distrito, dificultad, tipo_comida } = req.query; 
+  const { q: term, distrito, dificultad, tipo_comida } = req.query;
   const filtros = ["publica = TRUE"];
   const args = [];
 
-  // 2. Agregamos esta nueva condición para filtrar:
   if (tipo_comida && ["desayuno", "almuerzo", "cena"].includes(tipo_comida)) {
     filtros.push("(tipo_comida = ? OR tipo_comida = 'todas')");
     args.push(tipo_comida);
@@ -83,7 +82,13 @@ router.get("/", authOpcional, asyncHandler(async (req, res) => {
     args.push(`%${term}%`, `%${term}%`);
   }
   
-  if (distrito) {
+  if (req.query.region != null && req.query.region !== "") {
+    try {
+      agregarFiltroRegion(filtros, args, req.query.region);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  } else if (distrito) {
     filtros.push("(distrito IS NULL OR distrito = ?)");
     args.push(distrito);
   }
@@ -242,8 +247,14 @@ router.get("/:id", authOpcional, asyncHandler(async (req, res) => {
 // POST /api/recetas  (crea la receta y sus ingredientes)
 router.post("/", auth, asyncHandler(async (req, res) => {
   const r = req.body || {};
+  let region;
   const titulo = r.titulo || r.nombre;
   const tipoComida = r.tipo_comida || "almuerzo";
+  try {
+    region = validarRegion(r.region);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
   if (!r.id || !titulo) {
     return res.status(400).json({ error: "id y titulo son obligatorios" });
   }
@@ -257,9 +268,9 @@ router.post("/", auth, asyncHandler(async (req, res) => {
     await tx.run(
       `INSERT INTO recetas
          (id, titulo, descripcion, imagen, porciones, tiempo_preparacion_min, dificultad,
-          precio, distrito, nutri_calorias, nutri_proteinas, nutri_carbohidratos, nutri_grasas,
+          precio, region, distrito, nutri_calorias, nutri_proteinas, nutri_carbohidratos, nutri_grasas,
           nutri_fibra, pasos, autor_id, publica, tipo_comida)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       r.id,
       titulo,
       r.descripcion || null,
@@ -268,6 +279,7 @@ router.post("/", auth, asyncHandler(async (req, res) => {
       r.tiempo_preparacion_min || r.minutos || 0,
       r.dificultad || "facil",
       r.precio || 0,
+      region,
       r.distrito || null,
       r.nutri_calorias || r.calorias || 0,
       r.nutri_proteinas || 0,
@@ -293,6 +305,12 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
   const existente = await q.get("SELECT * FROM recetas WHERE id = ?", req.params.id);
   if (!existente) return res.status(404).json({ error: "receta no encontrada" });
   const r = req.body || {};
+  let region;
+  try {
+    region = validarRegion(r.region);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
   if (r.tipo_comida != null && !TIPOS_COMIDA.has(r.tipo_comida)) {
     return res.status(400).json({ error: "tipo_comida no es válido" });
   }
@@ -306,6 +324,7 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
        tiempo_preparacion_min = COALESCE(?, tiempo_preparacion_min),
        dificultad             = COALESCE(?, dificultad),
        precio                 = COALESCE(?, precio),
+       region                 = CASE WHEN ? THEN ? ELSE region END,
        distrito               = COALESCE(?, distrito),
        nutri_calorias         = COALESCE(?, nutri_calorias),
        nutri_proteinas        = COALESCE(?, nutri_proteinas),
@@ -323,6 +342,8 @@ router.put("/:id", auth, asyncHandler(async (req, res) => {
     (r.tiempo_preparacion_min ?? r.minutos) ?? null,
     r.dificultad ?? null,
     r.precio ?? null,
+    Object.prototype.hasOwnProperty.call(r, "region"),
+    region,
     r.distrito ?? null,
     (r.nutri_calorias ?? r.calorias) ?? null,
     r.nutri_proteinas ?? null,

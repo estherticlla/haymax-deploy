@@ -114,6 +114,7 @@ function mapReceta(r, { ingredientes = [], favorito = false } = {}) {
     tiempo_preparacion_min: r.tiempo_preparacion_min,
     dificultad: r.dificultad,
     precio: r.precio,
+    region: r.region,
     distrito: r.distrito,
     nutri_calorias: r.nutri_calorias,
     nutri_proteinas: r.nutri_proteinas,

@@ -1,6 +1,6 @@
 # Haymax 🥑 - Cocina Inteligente sin Desperdicio
 
-Es una aplicación móvil diseñada para el hogar peruano que reduce el desperdicio de alimentos y resuelve la indecisión diaria sobre qué cocinar. Transforma la despensa actual en un menú semanal optimizado mediante escaneo inteligente de boletas/listas y sugerencias por disponibilidad real e insumos del distrito.
+Es una aplicación móvil diseñada para el hogar peruano que reduce el desperdicio de alimentos y resuelve la indecisión diaria sobre qué cocinar. Transforma la despensa actual en un menú semanal optimizado mediante escaneo inteligente de boletas/listas y sugerencias por disponibilidad real e insumos de la región.
 
 ---
 

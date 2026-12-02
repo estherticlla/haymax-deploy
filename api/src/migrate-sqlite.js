@@ -9,8 +9,8 @@ const sqliteFile = path.resolve(process.env.SQLITE_FILE || "./haymax.db");
 const TABLES = [
   {
     name: "usuarios",
-    columns: ["id", "email", "password_hash", "nombre", "foto_url", "distrito", "creado_en"],
-    map: (r) => [r.id, r.email, r.password_hash, r.nombre, r.foto_url, r.distrito, r.creado_en],
+    columns: ["id", "email", "password_hash", "nombre", "foto_url", "region", "distrito", "creado_en"],
+    map: (r) => [r.id, r.email, r.password_hash, r.nombre, r.foto_url, r.region ?? null, r.distrito, r.creado_en],
   },
   {
     name: "sesiones_revocadas",
@@ -34,8 +34,8 @@ const TABLES = [
   },
   {
     name: "recetas",
-    columns: ["id", "titulo", "descripcion", "imagen", "porciones", "tiempo_preparacion_min", "dificultad", "precio", "distrito", "nutri_calorias", "nutri_proteinas", "nutri_carbohidratos", "nutri_grasas", "nutri_fibra", "pasos", "autor_id", "publica", "creado_en"],
-    map: (r) => [r.id, r.titulo, r.descripcion, r.imagen, r.porciones, r.tiempo_preparacion_min, r.dificultad, r.precio, r.distrito, r.nutri_calorias, r.nutri_proteinas, r.nutri_carbohidratos, r.nutri_grasas, r.nutri_fibra, r.pasos, r.autor_id, Boolean(r.publica), r.creado_en],
+    columns: ["id", "titulo", "descripcion", "imagen", "porciones", "tiempo_preparacion_min", "dificultad", "precio", "region", "distrito", "nutri_calorias", "nutri_proteinas", "nutri_carbohidratos", "nutri_grasas", "nutri_fibra", "pasos", "autor_id", "publica", "creado_en"],
+    map: (r) => [r.id, r.titulo, r.descripcion, r.imagen, r.porciones, r.tiempo_preparacion_min, r.dificultad, r.precio, r.region ?? null, r.distrito, r.nutri_calorias, r.nutri_proteinas, r.nutri_carbohidratos, r.nutri_grasas, r.nutri_fibra, r.pasos, r.autor_id, Boolean(r.publica), r.creado_en],
   },
   {
     name: "receta_ingredientes",

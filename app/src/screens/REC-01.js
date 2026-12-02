@@ -103,7 +103,7 @@ export default function REC_01() {
       {filtradas.length === 0 && (filtro !== "Todas" || busqueda.trim()) ? (
         <Button label="Ver todas las recetas" variant="outline" full onPress={() => { setFiltro("Todas"); setBusqueda(""); }} />
       ) : null}
-      <Button label="Ver recetas por distrito" variant="outline" full onPress={() => go("INI-03")} />
+      <Button label="Ver recetas por región" variant="outline" full onPress={() => go("INI-03")} />
       <K.LinkText
         label="Agregar ingredientes a mi despensa"
         onPress={() => go("DES-03")}

@@ -23,6 +23,7 @@ import { hoyIso, lunesDeIso, sumarDiasIso } from "./fechas";
 import { router } from "expo-router";
 import { leerSesion, guardarSesion as guardarSesionDispositivo, borrarSesion } from "./sesion";
 import { leerPreferencias, resumenVencimientos } from "./preferencias";
+import { esRegion, etiquetaRegion } from "./regiones";
 
 // — Estado local efímero (compartido por ambos modos) —
 // Pendientes del registro manual (DES-06/07) y últimos agregados (DES-08).
@@ -130,13 +131,14 @@ const MESES_ES = [
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
 
-function hoyInfo(distrito) {
+function hoyInfo(region) {
   const d = new Date();
   const dia = DIAS_ES[d.getDay()];
   const capital = dia.charAt(0).toUpperCase() + dia.slice(1);
+  const zona = etiquetaRegion(region);
   return {
     dia,
-    fecha: `${capital} ${d.getDate()} de ${MESES_ES[d.getMonth()]} · ${distrito || "Surquillo"}`,
+    fecha: `${capital} ${d.getDate()} de ${MESES_ES[d.getMonth()]}${zona ? ` · ${zona}` : ""}`,
   };
 }
 
@@ -192,7 +194,7 @@ function siguientePlanPendiente(planes, fecha) {
 
 export async function getInicio() {
   const s = await leerSesion();
-  const hoy = hoyInfo(s && s.distrito);
+  const hoy = hoyInfo(s && (s.region || (s.user && s.user.region)));
   const nombreCompleto = (s && (s.nombre || s.usuario)) || "Usuario";
   const primerNombre = nombreCompleto.split(" ")[0];
   const inicial = primerNombre.charAt(0).toUpperCase() || "U";
@@ -270,16 +272,22 @@ export async function getMotor(comida) {
   return { recetas, favoritos };
 }
 
-export async function getRecetasPorDistrito(distrito) {
+export async function getRecetasPorRegion(region) {
+  if (!esRegion(region)) {
+    throw new Error("Selecciona Costa, Sierra o Selva para ver recomendaciones.");
+  }
   await enCuenta();
-  const qs = distrito ? "?distrito=" + encodeURIComponent(distrito) : "";
+  const qs = "?region=" + encodeURIComponent(region);
   const [lista, disponibilidad] = await Promise.all([
     rf("/recetas" + qs),
     rf("/recetas/disponibilidad").catch(() => []),
   ]);
   const porId = new Map((lista || []).map((receta) => [String(receta.id), aReceta(receta)]));
   return (disponibilidad || [])
-    .filter((receta) => porId.has(String(receta.id)))
+    .filter((receta) => {
+      const recetaCompleta = porId.get(String(receta.id));
+      return recetaCompleta && recetaCompleta.region === region;
+    })
     .map((receta) => ({ ...porId.get(String(receta.id)), ...receta }));
 }
 
@@ -464,17 +472,23 @@ export async function login(email, password) {
   return persistirAutenticacion(data);
 }
 
-export async function registrarUsuario({ nombre, email, password, distrito } = {}) {
+export async function registrarUsuario({ nombre, email, password, region } = {}) {
+  if (!esRegion(region)) {
+    throw new Error("Selecciona Costa, Sierra o Selva para crear tu cuenta.");
+  }
   const data = await rf("/auth/registro", {
     method: "POST",
     body: {
       nombre: String(nombre || "").trim(),
       email: String(email || "").trim().toLowerCase(),
       password,
-      distrito: String(distrito || "").trim() || null,
+      region,
     },
     conToken: false,
   });
+  if (!data || !data.user || data.user.region !== region) {
+    throw new Error("La API aún no confirma la región. Actualiza el backend antes de crear la cuenta.");
+  }
   return persistirAutenticacion(data);
 }
 
@@ -483,6 +497,9 @@ export async function getPerfil() {
   const data = await rf("/auth/yo");
   const user = data && data.user;
   if (!user) throw new Error("No se pudo cargar el perfil.");
+  if (!Object.prototype.hasOwnProperty.call(user, "region")) {
+    throw new Error("La API aún no admite regiones. Actualiza el backend antes de continuar.");
+  }
   const actual = await leerSesion();
   await guardarSesionDispositivo({ token: actual.token, user });
   return user;
@@ -494,12 +511,18 @@ export async function actualizarPerfil(cambios = {}) {
     method: "PUT",
     body: {
       nombre: cambios.nombre,
-      distrito: cambios.distrito,
+      region: cambios.region,
       foto_url: cambios.foto_url,
     },
   });
   const user = data && data.user;
   if (!user) throw new Error("El servidor no devolvió el perfil actualizado.");
+  if (
+    Object.prototype.hasOwnProperty.call(cambios, "region") &&
+    user.region !== cambios.region
+  ) {
+    throw new Error("La API no guardó la región. Actualiza el backend antes de continuar.");
+  }
   const actual = await leerSesion();
   await guardarSesionDispositivo({ token: actual.token, user });
   return user;

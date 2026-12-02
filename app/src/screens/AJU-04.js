@@ -7,7 +7,7 @@ import { colors, spacing } from "../tokens";
 
 const PREMIUM = [
   "Escaneo ilimitado",
-  "Recomendaciones por distrito",
+  "Recomendaciones por región",
   "Resumen de salud completo",
 ];
 

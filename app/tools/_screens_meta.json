@@ -26,7 +26,7 @@
   },
   {
    "id": "ACC-04",
-   "name": "Configuración inicial: distrito e integrantes",
+   "name": "Configuración inicial: región e integrantes",
    "chrome": "none",
    "tab": null,
    "hasFab": false,
@@ -50,7 +50,7 @@
   },
   {
    "id": "INI-03",
-   "name": "Recetas cerca de ti (por distrito)",
+   "name": "Recetas por región",
    "chrome": "normal",
    "tab": 0,
    "hasFab": false,

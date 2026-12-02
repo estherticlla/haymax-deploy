@@ -5,6 +5,7 @@ const { db } = require("./db");
 const { lunesDe, sumarDias } = require("./utils");
 const { cargarPlatosPeruanos } = require("./platos-peruanos");
 const { diasVidaUtilPorProducto } = require("./vida-util");
+const { REGION_POR_RECETA } = require("./regiones");
 
 // — Catálogo de productos (ids fijos) —
 const productos = [
@@ -79,7 +80,6 @@ const recetas = [
     tiempo_preparacion_min: 35,
     dificultad: "facil",
     precio: 28.5,
-    distrito: "Surquillo",
     nutri_calorias: 520,
     nutri_proteinas: 32,
     nutri_carbohidratos: 40,
@@ -96,7 +96,6 @@ const recetas = [
     tiempo_preparacion_min: 55,
     dificultad: "media",
     precio: 32,
-    distrito: "Surquillo",
     nutri_calorias: 610,
     nutri_proteinas: 35,
     nutri_carbohidratos: 48,
@@ -113,7 +112,6 @@ const recetas = [
     tiempo_preparacion_min: 25,
     dificultad: "facil",
     precio: 14,
-    distrito: "Surquillo",
     nutri_calorias: 380,
     nutri_proteinas: 12,
     nutri_carbohidratos: 42,
@@ -130,7 +128,6 @@ const recetas = [
     tiempo_preparacion_min: 30,
     dificultad: "media",
     precio: 32,
-    distrito: "Surquillo",
     nutri_calorias: 320,
     nutri_proteinas: 36,
     nutri_carbohidratos: 28,
@@ -147,7 +144,6 @@ const recetas = [
     tiempo_preparacion_min: 30,
     dificultad: "facil",
     precio: 24,
-    distrito: "Surquillo",
     nutri_calorias: 580,
     nutri_proteinas: 28,
     nutri_carbohidratos: 72,
@@ -164,7 +160,6 @@ const recetas = [
     tiempo_preparacion_min: 35,
     dificultad: "facil",
     precio: 22,
-    distrito: "Surquillo",
     nutri_calorias: 460,
     nutri_proteinas: 17,
     nutri_carbohidratos: 62,
@@ -181,7 +176,6 @@ const recetas = [
     tiempo_preparacion_min: 75,
     dificultad: "media",
     precio: 38,
-    distrito: "Surquillo",
     nutri_calorias: 690,
     nutri_proteinas: 42,
     nutri_carbohidratos: 76,
@@ -198,7 +192,6 @@ const recetas = [
     tiempo_preparacion_min: 45,
     dificultad: "facil",
     precio: 18,
-    distrito: "Surquillo",
     nutri_calorias: 340,
     nutri_proteinas: 19,
     nutri_carbohidratos: 56,
@@ -215,7 +208,6 @@ const recetas = [
     tiempo_preparacion_min: 90,
     dificultad: "media",
     precio: 30,
-    distrito: "Surquillo",
     nutri_calorias: 650,
     nutri_proteinas: 35,
     nutri_carbohidratos: 74,
@@ -232,7 +224,6 @@ const recetas = [
     tiempo_preparacion_min: 60,
     dificultad: "media",
     precio: 45,
-    distrito: "Surquillo",
     nutri_calorias: 560,
     nutri_proteinas: 34,
     nutri_carbohidratos: 48,
@@ -249,7 +240,6 @@ const recetas = [
     tiempo_preparacion_min: 25,
     dificultad: "media",
     precio: 36,
-    distrito: "Surquillo",
     nutri_calorias: 290,
     nutri_proteinas: 25,
     nutri_carbohidratos: 8,
@@ -266,7 +256,6 @@ const recetas = [
     tiempo_preparacion_min: 60,
     dificultad: "media",
     precio: 26,
-    distrito: "Surquillo",
     nutri_calorias: 580,
     nutri_proteinas: 24,
     nutri_carbohidratos: 58,
@@ -283,7 +272,6 @@ const recetas = [
     tiempo_preparacion_min: 30,
     dificultad: "media",
     precio: 20,
-    distrito: "Surquillo",
     nutri_calorias: 570,
     nutri_proteinas: 19,
     nutri_carbohidratos: 76,
@@ -300,7 +288,6 @@ const recetas = [
     tiempo_preparacion_min: 70,
     dificultad: "dificil",
     precio: 42,
-    distrito: "Surquillo",
     nutri_calorias: 490,
     nutri_proteinas: 31,
     nutri_carbohidratos: 24,
@@ -317,7 +304,6 @@ const recetas = [
     tiempo_preparacion_min: 15,
     dificultad: "facil",
     precio: 18,
-    distrito: "Surquillo",
     nutri_calorias: 240,
     nutri_proteinas: 8,
     nutri_carbohidratos: 22,
@@ -498,13 +484,12 @@ async function seed() {
     let rosa = await tx.get("SELECT * FROM usuarios WHERE lower(email) = lower(?)", "rosa@haymax.pe");
     if (!rosa) {
       const r = await tx.run(
-        `INSERT INTO usuarios (email, password_hash, nombre, foto_url, distrito)
-         VALUES (?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO usuarios (email, password_hash, nombre, foto_url)
+         VALUES (?, ?, ?, ?) RETURNING *`,
         "rosa@haymax.pe",
         bcrypt.hashSync("haymax123", 10),
         "Rosa Ticlla",
-        null,
-        "Surquillo"
+        null
       );
       rosa = r.row;
     }
@@ -538,15 +523,18 @@ async function seed() {
 
     // 4) Recetas
     for (const r of recetas) {
+      const region = REGION_POR_RECETA[r.id] || null;
       await tx.run(
         `INSERT INTO recetas
            (id, titulo, descripcion, imagen, porciones, tiempo_preparacion_min, dificultad, precio,
-            distrito, nutri_calorias, nutri_proteinas, nutri_carbohidratos, nutri_grasas, nutri_fibra,
+            region, nutri_calorias, nutri_proteinas, nutri_carbohidratos, nutri_grasas, nutri_fibra,
             pasos, autor_id, publica, tipo_comida)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)
-         ON CONFLICT (id) DO UPDATE SET tipo_comida = EXCLUDED.tipo_comida`,
+         ON CONFLICT (id) DO UPDATE SET
+           tipo_comida = EXCLUDED.tipo_comida,
+           region = EXCLUDED.region`,
         r.id, r.titulo, r.descripcion, r.imagen, r.porciones, r.tiempo_preparacion_min, r.dificultad,
-        r.precio, r.distrito, r.nutri_calorias, r.nutri_proteinas, r.nutri_carbohidratos,
+        r.precio, region, r.nutri_calorias, r.nutri_proteinas, r.nutri_carbohidratos,
         r.nutri_grasas, r.nutri_fibra, JSON.stringify(r.pasos), rosa.id,
         tiposComidaRecetas[r.id] || "almuerzo"
       );

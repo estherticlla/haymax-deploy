@@ -10,7 +10,7 @@ async function obtenerStorage() {
   }
 }
 
-export async function guardarSesion({ token, user, usuario, email, id, foto_url, distrito } = {}) {
+export async function guardarSesion({ token, user, usuario, email, id, foto_url, region } = {}) {
   if (typeof token !== "string" || !token.trim()) {
     throw new Error("No se puede guardar una sesión sin un token válido.");
   }
@@ -24,7 +24,7 @@ export async function guardarSesion({ token, user, usuario, email, id, foto_url,
     nombre: perfil.nombre ?? usuario ?? "",
     email: perfil.email ?? email ?? "",
     foto_url: perfil.foto_url ?? foto_url ?? null,
-    distrito: perfil.distrito ?? distrito ?? null,
+    region: perfil.region ?? region ?? null,
     user: perfil,
     en: Date.now(),
   };

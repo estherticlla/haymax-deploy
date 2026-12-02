@@ -170,19 +170,31 @@ const categorias = {
 };
 
 const { diasVidaUtilPorProducto } = require("./vida-util");
+const { REGION_POR_RECETA } = require("./regiones");
 
 async function cargarPlatosPeruanos(tx, autorId) {
   const cenas = new Set(["SOPAQUINUA", "CHILCANO", "MENESTRON", "SOPAOLLUCO"]);
   for (const [codigo, titulo, porciones, minutos, precio, lista, pasos, tipoComida, imagen] of platos) {
     const id = `REC-PE-${codigo}`;
+    const region = REGION_POR_RECETA[id] || null;
     const tipo = tipoComida || (cenas.has(codigo) ? "cena" : "almuerzo");
     const creado = await tx.get(
-      `INSERT INTO recetas (id, titulo, descripcion, imagen, porciones, tiempo_preparacion_min, dificultad, precio, pasos, autor_id, publica, tipo_comida)
-       VALUES (?, ?, ?, ?, ?, ?, 'media', ?, ?, ?, TRUE, ?) ON CONFLICT (id) DO NOTHING RETURNING id`,
-      id, titulo, `Receta peruana de ${titulo.toLowerCase()}.`, imagen, porciones, minutos, precio, JSON.stringify(pasos.split('|')), autorId, tipo
+      `INSERT INTO recetas
+         (id, titulo, descripcion, imagen, porciones, tiempo_preparacion_min, dificultad,
+          precio, region, pasos, autor_id, publica, tipo_comida)
+       VALUES (?, ?, ?, ?, ?, ?, 'media', ?, ?, ?, ?, TRUE, ?)
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      id, titulo, `Receta peruana de ${titulo.toLowerCase()}.`, imagen, porciones, minutos, precio,
+      region, JSON.stringify(pasos.split('|')), autorId, tipo
     );
     if (!creado) {
-      await tx.run("UPDATE recetas SET tipo_comida = ?, imagen = ? WHERE id = ?", tipo, imagen, id);
+      await tx.run(
+        "UPDATE recetas SET tipo_comida = ?, imagen = ?, region = ? WHERE id = ?",
+        tipo,
+        imagen,
+        region,
+        id
+      );
     }
     for (const [orden, entrada] of lista.split(';').entries()) {
       const [nombre, cantidad, unidad] = entrada.split('|');

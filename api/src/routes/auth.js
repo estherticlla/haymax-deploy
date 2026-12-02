@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const { db, q } = require("../db");
 const { auth, firmar, hashToken } = require("../middleware/auth");
 const { asyncHandler } = require("../middleware/asyncHandler");
+const { regionDeRegistro, validarRegion } = require("../regiones");
 
 const router = express.Router();
 
@@ -14,6 +15,7 @@ function publico(u) {
     nombre: u.nombre,
     email: u.email,
     foto_url: u.foto_url,
+    region: u.region,
     distrito: u.distrito,
   };
 }
@@ -40,9 +42,11 @@ router.post("/registro", asyncHandler(async (req, res) => {
   const nombre = typeof body.nombre === "string" ? body.nombre.trim() : "";
   const email = correoNormalizado(body.email);
   const password = body.password;
+  let region;
   let distrito;
 
   try {
+    region = regionDeRegistro(body);
     distrito = textoOpcional(body.distrito, 80, "distrito");
   } catch (error) {
     return res.status(400).json({ error: error.message });
@@ -66,10 +70,11 @@ router.post("/registro", asyncHandler(async (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     const user = await db.transaction(async (tx) => {
       const creado = await tx.run(
-        "INSERT INTO usuarios (nombre, email, password_hash, distrito) VALUES (?, ?, ?, ?) RETURNING *",
+        "INSERT INTO usuarios (nombre, email, password_hash, region, distrito) VALUES (?, ?, ?, ?, ?) RETURNING *",
         nombre,
         email,
         hash,
+        region,
         distrito
       );
       const hogar = await tx.run("INSERT INTO hogares (nombre) VALUES (?) RETURNING id", `Hogar de ${nombre}`);
@@ -127,6 +132,16 @@ router.put("/perfil", auth, asyncHandler(async (req, res) => {
       const distrito = textoOpcional(body.distrito, 80, "distrito");
       campos.push("distrito = ?");
       valores.push(distrito);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "region")) {
+    try {
+      const region = validarRegion(body.region);
+      campos.push("region = ?");
+      valores.push(region);
     } catch (error) {
       return res.status(400).json({ error: error.message });
     }

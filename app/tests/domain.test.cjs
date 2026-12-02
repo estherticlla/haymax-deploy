@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const D = require("../.tmp-test/lib/domain.js");
+const R = require("../.tmp-test/lib/regiones.js");
+const S = require("../.tmp-test/lib/sesion.js");
 
 const despensa = () => [
   { id: 1, nombre: "Lomo fino", cantidad: 1, unidad: "kg", fechaVencimiento: "2026-10-25" },
@@ -71,4 +73,31 @@ test("un insumo con cantidad cero se considera faltante", () => {
   const pantry = [{ nombre: "Cebolla", cantidad: 0, unidad: "und" }];
   assert.equal(D.ingredienteCubierto("Cebolla", pantry), false);
   assert.deepEqual(D.faltantes({ ingredientes: ["Cebolla"] }, pantry), ["Cebolla"]);
+});
+
+test("las regiones visibles corresponden a valores internos estables", () => {
+  assert.deepEqual(R.REGIONES, [
+    { value: "costa", label: "Costa" },
+    { value: "sierra", label: "Sierra" },
+    { value: "selva", label: "Selva" },
+  ]);
+  assert.equal(R.esRegion("costa"), true);
+  assert.equal(R.esRegion("Surquillo"), false);
+  assert.equal(R.etiquetaRegion(null), "");
+});
+
+test("la sesión persiste la región y no deriva una para perfiles antiguos", async () => {
+  const nueva = await S.guardarSesion({
+    token: "token-regional",
+    user: { id: 1, nombre: "Ana", region: "sierra" },
+  });
+  assert.equal(nueva.region, "sierra");
+  assert.equal((await S.leerSesion()).region, "sierra");
+
+  const antigua = await S.guardarSesion({
+    token: "token-antiguo",
+    user: { id: 2, nombre: "Rosa", distrito: "Surquillo" },
+  });
+  assert.equal(antigua.region, null);
+  assert.equal(antigua.user.distrito, "Surquillo");
 });

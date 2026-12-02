@@ -73,7 +73,7 @@ export const SCREEN_META = {
     "hasFab": false
   },
   "INI-03": {
-    "name": "Recetas cerca de ti (por distrito)",
+    "name": "Recetas por región",
     "tab": 0,
     "hasFab": false
   },
