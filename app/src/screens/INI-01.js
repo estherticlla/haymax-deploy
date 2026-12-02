@@ -29,7 +29,7 @@ export default function INI_01() {
     );
   }
 
-  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, fechaObjetivo, esManana, stats, pantry, balance, atencion } = data;
+  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, fechaObjetivo, esManana, stats, pantry, shop, balance, atencion } = data;
   const comida = (plan && plan.comida) || "almuerzo";
   const hayPlan = !!plan;
   const planParaHoy = hayPlan && !esManana;
@@ -56,7 +56,6 @@ export default function INI_01() {
             comida,
             ...(hayPlan ? { plan: plan.id, porciones: plan.porciones } : {}),
           })}
-          onVerIngredientes={() => go("REC-02", { receta: platoTarjeta.id, fecha: fechaObjetivo, comida, planId: plan && plan.id })}
         />
       ) : (
         <K.EmptyState title="Aún no hay recetas disponibles" sub="Vuelve a intentar en unos momentos." />
@@ -90,6 +89,12 @@ export default function INI_01() {
         label="Ver mi plan de la semana"
         onPress={() => go("PLA-09")}
       />
+      <K.Card
+        title="Ingredientes faltantes"
+        sub={`${shop.listos} de ${shop.total} ingredientes listos`}
+        right="Ver"
+        onPress={() => go("COM-01")}
+      />
 
       <K.SectionTitle title="Tu despensa" action="Ver todo" onPress={() => go("DES-01")} />
       <K.Chips
@@ -118,7 +123,7 @@ export default function INI_01() {
   );
 }
 
-function TarjetaPlatoHoy({ receta, pantry, comida, porciones, hayPlan, esManana, preparado, onVerDetalle, onPlanificar, onVerIngredientes }) {
+function TarjetaPlatoHoy({ receta, pantry, comida, porciones, hayPlan, esManana, preparado, onVerDetalle, onPlanificar }) {
   const resumen = resumenIngredientes(receta, pantry, porciones);
   const todosDisponibles = resumen.total > 0 && resumen.disponibles === resumen.total;
   const etiquetaEstado = hayPlan
@@ -171,20 +176,6 @@ function TarjetaPlatoHoy({ receta, pantry, comida, porciones, hayPlan, esManana,
           accessibilityLabel={`${hayPlan ? "Cambiar planificación de" : "Planificar"} ${receta.nombre}`}
           accessibilityHint={hayPlan ? "Abre la planificación actual para editarla" : "Abre el flujo para programar este plato"}
         />
-        {resumen.total > 0 ? (
-          <View style={styles.resumenIngredientes}>
-            <K.TextLine
-              text={todosDisponibles
-                ? "Todos los ingredientes están en tu despensa."
-                : `${resumen.disponibles} de ${resumen.total} ingredientes disponibles`}
-              bold
-            />
-            {resumen.porConseguir > 0 ? (
-              <K.TextLine text={`${resumen.porConseguir} ${resumen.porConseguir === 1 ? "ingrediente" : "ingredientes"} por conseguir`} />
-            ) : null}
-            <K.LinkText label="Ver ingredientes" align="LEFT" onPress={onVerIngredientes} />
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -220,6 +211,5 @@ const styles = StyleSheet.create({
   disponibilidadOk: { backgroundColor: colors.greenBg },
   disponibilidadPendiente: { backgroundColor: colors.amberBg },
   disponibilidadText: { fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold },
-  platoContenido: { padding: spacing.md, gap: spacing.sm },
-  resumenIngredientes: { gap: spacing.xs, paddingTop: spacing.xs },
+  platoContenido: { padding: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm },
 });

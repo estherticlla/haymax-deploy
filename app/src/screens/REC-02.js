@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, View, StyleSheet } from "react-native";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
+import IngredientCheckboxRow from "../components/IngredientCheckboxRow";
 import * as K from "../components/kit";
 import { go, replaceTo } from "../lib/nav";
 import { colors, spacing } from "../tokens";
@@ -14,11 +15,20 @@ import {
   quitarFavorito,
   actualizarPlan,
   enviarFaltantesALista,
+  confirmarAltaManual,
   getPlanesEntre,
   planificarPlato,
 } from "../lib/api";
 import { hoyIso, lunesDeIso } from "../lib/fechas";
-import { norm, resumenIngredientes, precioPorPorcion, ahorroPorPorcion, soles, dificultadTexto } from "../lib/domain";
+import {
+  norm,
+  resumenIngredientes,
+  escalarIngredientes,
+  precioPorPorcion,
+  ahorroPorPorcion,
+  soles,
+  dificultadTexto,
+} from "../lib/domain";
 
 const NOMBRE = "Detalle de receta";
 
@@ -33,6 +43,11 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   const [guardandoPlan, setGuardandoPlan] = useState(false);
   const [errorPlan, setErrorPlan] = useState("");
   const [planificadoLocal, setPlanificadoLocal] = useState(false);
+  const [seleccionados, setSeleccionados] = useState(() => new Set());
+  const [agregando, setAgregando] = useState(false);
+  const [avisoDespensa, setAvisoDespensa] = useState("");
+  const [tonoAvisoDespensa, setTonoAvisoDespensa] = useState("RED");
+  const agregandoRef = useRef(false);
 
   if (loading && !data) {
     return (
@@ -75,17 +90,24 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   const tieneDetalleIngredientes = r.ingredientes_detalle && r.ingredientes_detalle.length;
   const ingredientes =
     tieneDetalleIngredientes
-      ? r.ingredientes_detalle.map((i) => ({
+      ? r.ingredientes_detalle.map((i, indice) => ({
           key: String(i.id ?? `${i.nombre}-${i.orden ?? ""}`),
+          indice,
+          id: i.id,
           nombre: i.nombre,
           clave: i.nombre,
+          cantidad: i.cantidad,
+          unidad_medida: i.unidad_medida || i.unidad || "und",
           label: [i.cantidad, i.unidad_medida, i.nombre].filter((x) => x != null && x !== "").join(" "),
           opcional: !!i.opcional,
         }))
-      : (r.ingredientes || []).map((s, idx) => ({
-          key: `${s}-${idx}`,
+      : (r.ingredientes || []).map((s, indice) => ({
+          key: `${s}-${indice}`,
+          indice,
           nombre: s.replace(/^[0-9.,]+\s*\S*\s*(de\s+)?/i, ""),
           clave: s,
+          cantidad: 1,
+          unidad_medida: "und",
           label: s,
           opcional: false,
         }));
@@ -93,6 +115,17 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   const ingredientesDisponibles = ingredientes.filter((ing) => !ing.opcional && !faltantesSet.has(norm(ing.clave)));
   const ingredientesPorConseguir = ingredientes.filter((ing) => !ing.opcional && faltantesSet.has(norm(ing.clave)));
   const ingredientesOpcionales = ingredientes.filter((ing) => ing.opcional);
+  const ingredientesSeleccionados = ingredientesPorConseguir.filter((ing) => seleccionados.has(ing.key));
+  const toggleSeleccionIngrediente = (key) => {
+    if (agregandoRef.current) return;
+    setSeleccionados((actuales) => {
+      const siguientes = new Set(actuales);
+      if (siguientes.has(key)) siguientes.delete(key);
+      else siguientes.add(key);
+      return siguientes;
+    });
+    setAvisoDespensa("");
+  };
 
   const alternarFavorito = async () => {
     const nuevo = !favorito;
@@ -163,6 +196,39 @@ export default function REC_02({ receta, fecha, comida, planId }) {
     }
   };
 
+  const agregarSeleccionadosADespensa = async () => {
+    if (agregandoRef.current || ingredientesSeleccionados.length === 0) return;
+    agregandoRef.current = true;
+    setAgregando(true);
+    setAvisoDespensa("");
+    const cantidadesEscaladas = new Map(
+      escalarIngredientes(r, porcionesIngredientes).map((ing) => [ing.id, ing])
+    );
+    const lote = ingredientesSeleccionados.map((ing) => ({
+      nombre: ing.nombre,
+      cantidad: cantidadesEscaladas.get(`D${ing.indice}`)?.qty
+        ?? (ing.cantidad == null || ing.cantidad === "" ? "1" : ing.cantidad),
+      unidad_medida: cantidadesEscaladas.get(`D${ing.indice}`)?.unit || ing.unidad_medida || "und",
+    }));
+
+    try {
+      await confirmarAltaManual(lote);
+      setSeleccionados(new Set());
+      setTonoAvisoDespensa("GREEN");
+      setAvisoDespensa("Insumos agregados a tu despensa");
+      anunciar("Insumos agregados a tu despensa");
+      recargar({ silencioso: true });
+    } catch (e) {
+      const mensaje = (e && e.message) || "No se pudieron agregar los insumos a tu despensa. Inténtalo de nuevo.";
+      setTonoAvisoDespensa("RED");
+      setAvisoDespensa(mensaje);
+      anunciar(mensaje);
+    } finally {
+      agregandoRef.current = false;
+      setAgregando(false);
+    }
+  };
+
   return (
     <Screen id="REC-02" name={NOMBRE} statusError={error} onRetry={recargar}>
       <View style={styles.heroWrap}>
@@ -221,15 +287,26 @@ export default function REC_02({ receta, fecha, comida, planId }) {
           <K.SectionTitle title="Por conseguir" />
           <View style={styles.rows}>
             {ingredientesPorConseguir.map((ing) => (
-              <K.Row
+              <IngredientCheckboxRow
                 key={ing.key}
-                label={ing.label}
-                value="Por conseguir"
-                valueColor={colors.amber}
-                icon="alert-circle-outline"
+                label={ing.nombre}
+                value={[ing.cantidad, ing.unidad_medida].filter((x) => x != null && x !== "").join(" ") || "1 und"}
+                selected={seleccionados.has(ing.key)}
+                disabled={agregando}
+                onToggle={() => toggleSeleccionIngrediente(ing.key)}
               />
             ))}
           </View>
+          {ingredientesSeleccionados.length > 0 ? (
+            <Button
+              label={`Agregar (${ingredientesSeleccionados.length}) a mi despensa`}
+              onPress={agregarSeleccionadosADespensa}
+              loading={agregando}
+              disabled={agregando}
+              full
+            />
+          ) : null}
+          {avisoDespensa ? <K.Banner title={avisoDespensa} tone={tonoAvisoDespensa} /> : null}
         </>
       ) : null}
       {ingredientesOpcionales.length > 0 ? (

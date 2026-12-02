@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import Screen from "../components/Screen";
-import Icon from "../components/Icon";
 import Button from "../components/Button";
+import IngredientCheckboxRow from "../components/IngredientCheckboxRow";
 import * as K from "../components/kit";
-import { borders, colors, iconSizes, interaction, layout, radius, spacing, typography } from "../tokens";
-import { anunciar, focoVisible } from "../lib/a11y";
+import { colors, spacing, typography } from "../tokens";
+import { anunciar } from "../lib/a11y";
 import conTiempoLimite from "../lib/conTiempoLimite";
 import {
   getCompras,
@@ -176,10 +176,10 @@ export default function COM_01() {
       ) : (
         <View style={styles.rows}>
           {items.map((it) => (
-            <ItemRow
+            <IngredientCheckboxRow
               key={it.id}
-              it={it}
-              valor={valorDe(it)}
+              label={it.nombre}
+              value={valorDe(it)}
               onToggle={() => toggleSeleccion(it.id)}
               disabled={procesando}
               selected={seleccionados.has(it.id)}
@@ -201,38 +201,6 @@ export default function COM_01() {
   );
 }
 
-// Fila de ítem: el checkbox agrega el ingrediente a la despensa.
-function ItemRow({ it, valor, onToggle, disabled, selected }) {
-  return (
-    <Pressable
-      onPress={onToggle}
-      disabled={disabled}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={`${it.nombre}, ${valor}`}
-      accessibilityHint={selected ? "Seleccionado para agregar a tu despensa" : "Toca para seleccionar"}
-      style={(state) => [
-        styles.itemRow,
-        selected && styles.itemRowSelected,
-        state.pressed && styles.pressed,
-        focoVisible(state),
-      ]}
-    >
-      <View style={[styles.checkbox, selected && styles.checkboxDone]}>
-        {selected ? <Icon name="checkmark" size={iconSizes.sm} color={colors.white} /> : null}
-      </View>
-      <View style={styles.itemMain}>
-        <Text style={styles.itemName}>
-          {it.nombre}
-        </Text>
-        <Text style={styles.itemValor}>
-          {valor}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   pageTitle: {
     fontSize: typography.sizes.title,
@@ -240,42 +208,4 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   rows: { gap: spacing.none },
-  itemRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.compact,
-    paddingHorizontal: spacing.xs,
-    minHeight: layout.rowComfortMinHeight,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.white,
-  },
-  itemRowSelected: {
-    backgroundColor: colors.greenBg,
-  },
-  pressed: { opacity: interaction.pressedOpacity },
-  checkbox: {
-    width: layout.checkbox,
-    height: layout.checkbox,
-    borderRadius: radius.sm,
-    borderWidth: borders.medium,
-    borderColor: colors.borderStrong,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkboxDone: {
-    backgroundColor: colors.green,
-    borderColor: colors.green,
-  },
-  itemMain: { flex: 1, gap: spacing.xxs },
-  itemName: {
-    fontSize: typography.sizes.label,
-    color: colors.text,
-    fontWeight: typography.weights.medium,
-  },
-  itemValor: {
-    fontSize: typography.sizes.small,
-    color: colors.sub,
-  },
 });
