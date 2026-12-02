@@ -28,7 +28,7 @@ export default function INI_01() {
     );
   }
 
-  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, disponibilidadHoy, esManana, stats, shop, balance, atencion } = data;
+  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, disponibilidadHoy, fechaObjetivo, esManana, stats, shop, balance, atencion } = data;
   const comida = (plan && plan.comida) || "almuerzo";
   const hayPlan = !!plan;
   const planParaHoy = hayPlan && !esManana;
@@ -48,7 +48,7 @@ export default function INI_01() {
           hayPlan={hayPlan}
           esManana={!!esManana}
           preparado={preparado}
-          onVerDetalle={() => go("REC-02", { receta: platoTarjeta.id })}
+          onVerDetalle={() => go("REC-02", { receta: platoTarjeta.id, fecha: fechaObjetivo, comida, planId: plan && plan.id })}
         />
       ) : (
         <K.EmptyState title="Aún no hay recetas disponibles" sub="Vuelve a intentar en unos momentos." />

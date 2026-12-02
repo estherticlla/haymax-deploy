@@ -50,7 +50,21 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   }
 
   const r = data.receta;
-  const estaPlanificado = planificadoLocal || data.planActual.some((plan) => String(plan.recetaId) === String(r.id));
+  const fechaHoy = hoyIso();
+  const fechaContexto = fecha || fechaHoy;
+  const planDeLaReceta = data.planActual.find(
+    (plan) =>
+      String(plan.recetaId) === String(r.id) &&
+      String(plan.fecha || "").slice(0, 10) === fechaContexto
+  );
+  const planDeHoy = data.planActual.find(
+    (plan) =>
+      String(plan.recetaId) === String(r.id) &&
+      String(plan.fecha || "").slice(0, 10) === fechaHoy &&
+      !plan.completado
+  );
+  const puedeCocinar = !!planDeHoy;
+  const estaPlanificado = planificadoLocal || !!planId || !!planDeLaReceta;
   const favorito = favLocal == null ? !!r.esFavorito : favLocal;
   const faltantes = (data.disponibilidad && data.disponibilidad.faltantes) || [];
   const faltaIngrediente = (nombre) => faltantes.some((f) => norm(f).includes(norm(nombre)));
@@ -147,7 +161,7 @@ export default function REC_02({ receta, fecha, comida, planId }) {
         <K.Hero
           imagen={r.imagen}
           title={r.nombre}
-          price={`${soles(precioPorPorcion(r))} /poc.`}
+          price={soles(precioPorPorcion(r))}
           time={`${r.minutos} min`}
         />
         <K.Heart activo={favorito} onPress={alternarFavorito} style={styles.heart} />
@@ -196,16 +210,24 @@ export default function REC_02({ receta, fecha, comida, planId }) {
       />
 
       {errorPlan ? <K.Banner title={errorPlan} tone="RED" /> : null}
-      {!estaPlanificado ? (
+      {puedeCocinar ? (
         <Button
-          label="Planificar este plato"
+          label="Cocinar ahora"
+          variant="outline"
           full
-          disabled={guardandoPlan}
+          onPress={() => go("PRE-01", { receta: r.id })}
+          accessibilityHint="Abre el descuento de los insumos disponibles en tu despensa"
+        />
+      ) : (
+        <Button
+          label={estaPlanificado ? "Ya está en tu plan" : "Planificar este plato"}
+          full
+          disabled={estaPlanificado || guardandoPlan}
           loading={guardandoPlan}
           onPress={planificarYAgregarFaltantes}
+          accessibilityHint={estaPlanificado ? "Esta receta no está planificada para cocinar hoy" : "Planifica la receta y agrega sus faltantes a tu lista de compras"}
         />
-      ) : null}
-      <Button label="Cocinar ahora" variant="outline" full onPress={() => go("PRE-01", { receta: r.id })} />
+      )}
     </Screen>
   );
 }

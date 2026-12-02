@@ -21,6 +21,15 @@ function paso(unit) {
   return 1;
 }
 
+function tieneStockDisponible(ingrediente, pantry) {
+  return (pantry || []).some(
+    (insumo) =>
+      Number(insumo.cantidad) > 0 &&
+      familiaUnidad(insumo.unidad) === familiaUnidad(ingrediente.unit) &&
+      coincideNombre(insumo.nombre, ingrediente.label)
+  );
+}
+
 export default function PRE_01({ receta }) {
   const { data, loading, error, recargar } = useApi(async () => {
     const [preparar, despensa] = await Promise.all([getPreparar(receta), getDespensa()]);
@@ -54,15 +63,9 @@ export default function PRE_01({ receta }) {
   const yaPreparado = !!(plan && plan.completado);
   const porc = porciones == null ? (plan ? plan.porciones : r.porciones) : porciones;
   const descuentosBase = escalarIngredientes(r, porc);
-  const descuentosDisponibles = descuentosBase.filter((ingrediente) =>
-    data.pantry.some(
-      (insumo) =>
-        Number(insumo.cantidad) > 0 &&
-        familiaUnidad(insumo.unidad) === familiaUnidad(ingrediente.unit) &&
-        coincideNombre(insumo.nombre, ingrediente.label)
-    )
-  );
-  const filasActuales = filas || descuentosDisponibles;
+  const descuentosDisponibles = descuentosBase.filter((ingrediente) => tieneStockDisponible(ingrediente, data.pantry));
+  const filasActuales = (filas || descuentosDisponibles)
+    .filter((ingrediente) => tieneStockDisponible(ingrediente, data.pantry));
   const tieneAdvertencias = !!(
     reporte && ((reporte.noEncontrados && reporte.noEncontrados.length) || (reporte.insuficientes && reporte.insuficientes.length))
   );
@@ -97,7 +100,11 @@ export default function PRE_01({ receta }) {
 
     try {
       if (!hecho) {
-        resultado = await descontarAlCocinar(filasActuales);
+        const despensaActual = await getDespensa();
+        const descuentosConfirmados = filasActuales.filter(
+          (ingrediente) => Number(ingrediente.qty) > 0 && tieneStockDisponible(ingrediente, despensaActual.items || [])
+        );
+        resultado = await descontarAlCocinar(descuentosConfirmados);
         hecho = true;
         setDescontado(true);
         setReporte(resultado);
