@@ -4,7 +4,7 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography } from "../tokens";
+import { borders, colors, iconSizes, layout, radius, spacing, typography } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getSesion } from "../lib/api";
 
@@ -16,23 +16,23 @@ export default function AJU_03() {
   const inicial = nombre.charAt(0).toUpperCase();
   const email = (sesion && sesion.email) || "";
 
-  if (loading) {
+  if (loading && !sesion) {
     return (
       <Screen id="AJU-03" name={NOMBRE}>
         <K.Loading text="Cargando integrantes…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !sesion) {
     return (
       <Screen id="AJU-03" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
 
   return (
-    <Screen id="AJU-03" name={NOMBRE}>
+    <Screen id="AJU-03" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle title="Integrantes del hogar" />
       <View style={styles.memberCard}>
         <View style={styles.avatar}>
@@ -43,7 +43,7 @@ export default function AJU_03() {
           {email ? <Text style={styles.memberEmail}>{email}</Text> : null}
         </View>
         <View style={styles.adminBadge}>
-          <Icon name="shield-checkmark-outline" size={12} color={colors.primary} />
+          <Icon name="shield-checkmark-outline" size={iconSizes.xs} color={colors.primary} />
           <Text style={styles.adminText}>Admin</Text>
         </View>
       </View>
@@ -67,42 +67,42 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     backgroundColor: colors.white,
-    borderRadius: 14,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     borderColor: colors.borderStrong,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: layout.avatarSm,
+    height: layout.avatarSm,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
     color: colors.white,
-    fontSize: 18,
+    fontSize: typography.sizes.subtitle,
     fontWeight: typography.weights.bold,
   },
-  memberMain: { flex: 1, gap: 2 },
+  memberMain: { flex: 1, gap: spacing.xxs },
   memberName: {
-    fontSize: 15,
+    fontSize: typography.sizes.label,
     fontWeight: typography.weights.semibold,
     color: colors.text,
   },
-  memberEmail: { fontSize: 13, color: colors.sub },
+  memberEmail: { fontSize: typography.sizes.small, color: colors.sub },
   adminBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.primaryLight,
-    borderRadius: 999,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   adminText: {
-    fontSize: 11,
+    fontSize: typography.sizes.caption,
     fontWeight: typography.weights.semibold,
     color: colors.primary,
   },

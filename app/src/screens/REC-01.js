@@ -19,17 +19,17 @@ export default function REC_01() {
     return { ...motor, recetas: filtrarRecetasPorPreferencias(motor.recetas || [], preferencias) };
   });
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="REC-01" name={NOMBRE}>
         <K.Loading text="Buscando recetas…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="REC-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -62,7 +62,7 @@ export default function REC_01() {
           : "Tus recetas favoritas";
 
   return (
-    <Screen id="REC-01" name={NOMBRE}>
+    <Screen id="REC-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.InputField label="Buscar receta" placeholder="Por ejemplo, causa" value={busqueda} onChangeText={setBusqueda} />
       {busqueda.trim() ? <K.LinkText label="Borrar búsqueda" onPress={() => setBusqueda("")} /> : null}
       <K.Chips items={FILTROS} active={filtro} onPressItem={setFiltro} />

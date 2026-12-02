@@ -14,8 +14,12 @@ export const colors = {
   amberBg: "#FFF8E1",
   red: "#C62828",
   redBg: "#FDECEA",
-  border: "#E6E6E6",
+  border: "#E2E2E2",
   borderStrong: "#888888",
+  backdrop: "rgba(0,0,0,0.6)",
+  whiteOverlay: "rgba(255,255,255,0.96)",
+  imageMuted: "#9E9E9E",
+  redOverlay: "rgba(198,40,40,0.5)",
   field: "#F7F7F7",
   track: "#EEEEEE",
   greyBg: "#F5F5F5",
@@ -24,15 +28,61 @@ export const colors = {
   dark: "#2B2B2B",
 };
 
-export const spacing = { xs: 4, headerIconGap: 6, sm: 8, md: 16, headerHorizontal: 20, lg: 24, xl: 32 };
+export const spacing = {
+  none: 0,
+  micro: 1,
+  xxs: 2,
+  xs: 4,
+  headerIconGap: 6,
+  sm: 8,
+  badge: 10,
+  compact: 12,
+  field: 14,
+  md: 16,
+  authSection: 20,
+  headerHorizontal: 20,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+};
 
-export const radius = { sm: 8, md: 12, lg: 16, header: 20, pill: 999 };
+export const radius = { sm: 8, md: 12, lg: 16, segmented: 14, header: 20, pill: 999 };
 
-export const borders = { thin: 1 };
+export const borders = { thin: 1, medium: 2, focus: 3 };
+
+export const interaction = { pressedOpacity: 0.85, disabledOpacity: 0.45 };
+
+export const iconSizes = { xs: 12, sm: 16, md: 20, lg: 24, xl: 32, hero: 40 };
 
 export const typography = {
-  sizes: { caption: 12, small: 12, body: 13, headerSub: 14, label: 15, subtitle: 16, title: 22, header: 28, hero: 34 },
-  lineHeights: { tight: 1.15, normal: 1.35, header: 34 },
+  sizes: {
+    caption: 12,
+    small: 13,
+    body: 14,
+    headerSub: 14,
+    label: 14,
+    button: 15,
+    subtitle: 15,
+    section: 18,
+    sectionTitle: 18,
+    title: 24,
+    pageTitle: 28,
+    header: 26,
+    display: 36,
+    hero: 34,
+  },
+  lineHeights: {
+    tight: 18,
+    normal: 20,
+    relaxed: 24,
+    title: 32,
+    pageTitle: 36,
+    sectionTitle: 24,
+    subtitle: 22,
+    display: 44,
+    header: 34,
+  },
+  tracking: { subtle: 0.7, wide: 1, branded: 2 },
   weights: { regular: "400", medium: "500", semibold: "600", bold: "700" },
 };
 
@@ -43,15 +93,59 @@ export const layout = {
   contentTop: 104,
   tabBarY: 748,
   controlMinSize: 48,
+  buttonMinHeight: 52,
+  fieldMinHeight: 52,
   rowMinHeight: 48,
-  chipMinHeight: 32,
+  rowComfortMinHeight: 56,
+  rowTallMinHeight: 60,
+  chipMinHeight: 40,
   pillMinHeight: 26,
   appBarMinHeight: 56,
   tabMinHeight: 48,
+  iconContainerSm: 32,
+  iconContainerMd: 36,
+  iconContainerLg: 48,
+  avatarHeader: 40,
+  avatarSm: 44,
+  avatarLg: 96,
+  cameraBadge: 30,
+  checkbox: 26,
+  calendarDot: 5,
+  toggleTrackWidth: 44,
+  toggleTrackHeight: 26,
+  toggleInset: 3,
+  toggleThumb: 20,
+  badgeMinSize: 18,
+  cardThumb: 44,
+  radioDot: 18,
+  radioDotInner: 6,
+  statusMark: 64,
+  cameraFrameHeight: 340,
+  cameraShutter: 64,
+  cameraShutterInner: 48,
+  logoMark: 84,
+  fab: 56,
+  navAction: 52,
+  navActionOffset: 26,
+  previewHeight: 180,
+  recipePhotoHeight: 150,
+  recipeHeroPhotoHeight: 230,
+  recipeThumbnailHeight: 140,
+  progressTrackHeight: 8,
+  valueMaxWidth: 140,
+  screenBottomPadding: 96,
+  welcomeTopSpacing: 64,
   emptyStateMinHeight: 130,
 };
 
 export const shadows = {
+  segmented: {
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
   card: {
     shadowColor: "#000",
     shadowOpacity: 0.06,
@@ -68,4 +162,4 @@ export const shadows = {
   },
 };
 
-export default { colors, spacing, radius, borders, typography, layout, shadows };
+export default { colors, spacing, radius, borders, interaction, iconSizes, typography, layout, shadows };

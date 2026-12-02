@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Tabs, router, usePathname } from "expo-router";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, typography, shadows, layout } from "../../tokens";
+import Icon from "../../components/Icon";
+import { borders, colors, iconSizes, interaction, radius, spacing, typography, shadows, layout } from "../../tokens";
 import { go, isAuthScreenPath } from "../../lib/nav";
 import { leerSesion } from "../../lib/sesion";
 import { focoVisible } from "../../lib/a11y";
@@ -35,7 +35,9 @@ function TabBar({ state, descriptors, navigation }) {
   const nodes = [];
   const activeRoute = state.routes[state.index];
   const dynamicId = activeRoute && activeRoute.name === "screen/[id]" ? activeRoute.params?.id : null;
-  const selectedTab = dynamicId ? tabForScreen(Array.isArray(dynamicId) ? dynamicId[0] : dynamicId) : activeRoute?.name;
+  const screenId = Array.isArray(dynamicId) ? dynamicId[0] : dynamicId;
+  const selectedTab = screenId ? tabForScreen(screenId) : activeRoute?.name;
+  if (screenId === "ACC-04") return null;
 
   state.routes.forEach((route) => {
     if (route.name === "screen/[id]") return;
@@ -45,7 +47,7 @@ function TabBar({ state, descriptors, navigation }) {
     nodes.push(
       <Pressable
         key={route.key}
-        style={(s) => [styles.tab, focoVisible(s)]}
+        style={(s) => [styles.tab, s.pressed && styles.pressed, focoVisible(s)]}
         accessibilityRole="tab"
         accessibilityLabel={title}
         accessibilityState={{ selected: focused }}
@@ -56,7 +58,11 @@ function TabBar({ state, descriptors, navigation }) {
           if (rootScreen) go(rootScreen);
         }}
       >
-        <Ionicons name={focused ? onIcon : offIcon} size={20} color={focused ? colors.primary : colors.muted} />
+        <Icon
+          name={focused ? onIcon : offIcon}
+          size={iconSizes.md}
+          color={focused ? colors.primary : colors.muted}
+        />
         <Text style={[styles.tabLabel, focused && styles.tabLabelOn]}>
           {title}
         </Text>
@@ -67,7 +73,7 @@ function TabBar({ state, descriptors, navigation }) {
       nodes.push(
         <Pressable
           key="cam"
-          style={(s) => [styles.camWrap, focoVisible(s)]}
+          style={(s) => [styles.camWrap, s.pressed && styles.pressed, focoVisible(s)]}
           onPress={() => go("DES-03")}
           accessibilityRole="button"
           accessibilityLabel="Agregar insumos"
@@ -75,7 +81,11 @@ function TabBar({ state, descriptors, navigation }) {
           accessibilityHint="Elige escanear, subir una foto o escribir los insumos"
         >
           <View style={styles.cam}>
-            <Ionicons name="add" size={22} color={colors.white} />
+            <Icon
+              name="add"
+              size={iconSizes.md}
+              color={colors.white}
+            />
           </View>
         </Pressable>
       );
@@ -136,22 +146,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-    paddingTop: 8,
+    paddingTop: spacing.sm,
   },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 2, minHeight: layout.tabMinHeight },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.xs, paddingVertical: spacing.xs, minHeight: layout.tabMinHeight },
+  pressed: { opacity: interaction.pressedOpacity },
   tabLabel: { flexShrink: 1, textAlign: "center", fontSize: typography.sizes.caption, color: colors.muted },
   tabLabelOn: { color: colors.primary, fontWeight: typography.weights.semibold },
   camWrap: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   cam: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: layout.navAction,
+    height: layout.navAction,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 3,
+    borderWidth: borders.medium,
     borderColor: colors.white,
-    marginTop: -26,
+    marginTop: -layout.navActionOffset,
     ...shadows.fab,
   },
 });

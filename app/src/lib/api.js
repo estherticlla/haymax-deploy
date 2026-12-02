@@ -231,6 +231,7 @@ export async function getInicio() {
     recetaHoy: plan ? plan.receta : sugerida || rs[0] || null,
     sugerida,
     disponibilidadHoy: plan ? disponibilidadPorId.get(String(plan.recetaId)) || null : sugerida || null,
+    pantry,
     fechaObjetivo,
     esManana: fechaObjetivo !== fechaHoy,
     stats: { ...D.pantryStats(pantry), porVencer: vencimientos.porVencer, vencidos: vencimientos.vencidos },

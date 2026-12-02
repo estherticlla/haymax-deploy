@@ -25,17 +25,17 @@ export default function PRE_03() {
   const [ocupado, setOcupado] = useState(null);
   const [resultado, setResultado] = useState(null); // { texto, error }
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PRE-03" name={NOMBRE}>
         <K.Loading text="Revisando tu despensa…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PRE-03" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -67,7 +67,7 @@ export default function PRE_03() {
   };
 
   return (
-    <Screen id="PRE-03" name={NOMBRE}>
+    <Screen id="PRE-03" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Banner
         title={atencion.length > 0 ? `Requieren atención · ${atencion.length} insumo${atencion.length === 1 ? "" : "s"}` : "Sin alertas de vencimiento"}
         sub={atencion.length > 0

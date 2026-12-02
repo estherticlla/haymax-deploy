@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { renderScreen, SCREEN_META } from "../../../screens";
-import { colors, spacing, typography } from "../../../tokens";
+import { colors, radius, spacing, typography } from "../../../tokens";
 
 function NotFound({ id }) {
   return (
@@ -32,7 +32,7 @@ export default function ScreenRoute() {
 
 const styles = StyleSheet.create({
   missing: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.lg, gap: spacing.sm, backgroundColor: colors.white },
-  code: { fontSize: typography.sizes.caption, letterSpacing: 2, color: colors.primary, backgroundColor: colors.primaryLight, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  code: { fontSize: typography.sizes.caption, letterSpacing: typography.tracking.branded, color: colors.primary, backgroundColor: colors.primaryLight, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, overflow: "hidden" },
   title: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text },
   text: { fontSize: typography.sizes.body, color: colors.sub, textAlign: "center" },
 });

@@ -5,7 +5,7 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography } from "../tokens";
+import { borders, colors, iconSizes, interaction, radius, spacing, typography } from "../tokens";
 import useApi from "../hooks/useApi";
 import { leerPreferencias, guardarPreferencias } from "../lib/preferencias";
 import { anunciar, focoVisible, MIN_TARGET } from "../lib/a11y";
@@ -20,7 +20,7 @@ const SUGERIDAS = [
 const TIPOS = ["Pesados", "Picantes", "Fritos", "Muy condimentados"];
 
 export default function AJU_02() {
-  const { data, loading, recargar } = useApi(leerPreferencias);
+  const { data, loading, error: errorCarga, recargar } = useApi(leerPreferencias);
   const prefs = data || { exclusiones: [], tiposExcluidos: [] };
   const exclusiones = prefs.exclusiones || [];
   const tiposExcluidos = prefs.tiposExcluidos || [];
@@ -74,7 +74,7 @@ export default function AJU_02() {
     go("AJU-01");
   };
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="AJU-02" name={NOMBRE}>
         <K.Loading text="Cargando tus exclusiones…" />
@@ -85,7 +85,7 @@ export default function AJU_02() {
   const sugerenciasDisponibles = SUGERIDAS.filter((s) => !exclusiones.includes(s));
 
   return (
-    <Screen id="AJU-02" name={NOMBRE}>
+    <Screen id="AJU-02" name={NOMBRE} statusError={errorCarga} onRetry={recargar}>
       <Text style={styles.intro}>
         Marca los ingredientes y tipos de plato que{" "}
         <Text style={styles.bold}>no quieres</Text> que te recomendemos.
@@ -113,7 +113,7 @@ export default function AJU_02() {
               ]}
             >
               <Text style={styles.chipRemovableText}>{x}</Text>
-              <Icon name="close" size={14} color={colors.white} />
+              <Icon name="close" size={iconSizes.sm} color={colors.white} />
             </Pressable>
           ))}
         </View>
@@ -159,7 +159,7 @@ export default function AJU_02() {
                   focoVisible(state),
                 ]}
               >
-                <Icon name="add" size={14} color={colors.primary} />
+                <Icon name="add" size={iconSizes.sm} color={colors.primary} />
                 <Text style={styles.chipSuggestText}>{x}</Text>
               </Pressable>
             ))}
@@ -185,7 +185,7 @@ export default function AJU_02() {
                 focoVisible(state),
               ]}
             >
-              {activo ? <Icon name="checkmark" size={14} color={colors.white} /> : null}
+              {activo ? <Icon name="checkmark" size={iconSizes.sm} color={colors.white} /> : null}
               <Text style={[styles.chipTipoText, activo && styles.chipTipoTextOn]}>
                 {t}
               </Text>
@@ -224,11 +224,11 @@ const styles = StyleSheet.create({
   chipRemovable: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.headerIconGap,
     backgroundColor: colors.primary,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.compact,
     minHeight: MIN_TARGET,
   },
   chipRemovableText: {
@@ -239,13 +239,13 @@ const styles = StyleSheet.create({
   chipSuggest: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.white,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     borderColor: colors.borderStrong,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.compact,
     minHeight: MIN_TARGET,
   },
   chipSuggestText: {
@@ -256,13 +256,13 @@ const styles = StyleSheet.create({
   chipTipo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.headerIconGap,
     backgroundColor: colors.white,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     borderColor: colors.borderStrong,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.compact,
     minHeight: MIN_TARGET,
   },
   chipTipoOn: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -273,6 +273,6 @@ const styles = StyleSheet.create({
   },
   addRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   addInput: { flex: 2 },
-  addButton: { flex: 1, paddingBottom: 1 },
-  pressed: { opacity: 0.7 },
+  addButton: { flex: 1, paddingBottom: spacing.micro },
+  pressed: { opacity: interaction.pressedOpacity },
 });

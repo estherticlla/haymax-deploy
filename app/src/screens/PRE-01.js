@@ -43,17 +43,17 @@ export default function PRE_01({ receta }) {
   const [reporte, setReporte] = useState(null);
   const [aviso, setAviso] = useState("");
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PRE-01" name={NOMBRE}>
         <K.Loading text="Preparando…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PRE-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -138,7 +138,7 @@ export default function PRE_01({ receta }) {
           : "Confirmar y descontar de despensa";
 
   return (
-    <Screen id="PRE-01" name={NOMBRE}>
+    <Screen id="PRE-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle title={plan ? String(plan.comida || "Cocinar ahora").toUpperCase() : "Cocinar ahora"} />
       <K.Card thumb={r.imagen} title={r.nombre} sub={`${porc} porciones planificadas`} />
       {yaPreparado && !descontado ? (

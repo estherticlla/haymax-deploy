@@ -8,6 +8,7 @@ import useApi from "../hooks/useApi";
 import { getReceta, planificarPlato, actualizarPlan, getPlanesEntre, enviarFaltantesALista } from "../lib/api";
 import { soles, ingredienteAlcanza } from "../lib/domain";
 import { fechaLarga } from "../lib/fechas";
+import { spacing } from "../tokens";
 
 const NOMBRE = "Planificar: ajustar porciones";
 const MAX_PORCIONES = 12;
@@ -22,17 +23,17 @@ export default function PLA_07({ receta: recetaId, fecha, comida = "almuerzo", p
   const [fallo, setFallo] = useState("");
   const solicitudEnCurso = useRef(false);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PLA-07" name={NOMBRE}>
         <K.Loading text="Revisando tu despensa…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PLA-07" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -85,7 +86,7 @@ export default function PLA_07({ receta: recetaId, fecha, comida = "almuerzo", p
   };
 
   return (
-    <Screen id="PLA-07" name={NOMBRE}>
+    <Screen id="PLA-07" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle title={fechaLarga(fecha)} />
       <K.Chips items={[comida.charAt(0).toUpperCase() + comida.slice(1)]} ok />
 
@@ -138,6 +139,6 @@ export default function PLA_07({ receta: recetaId, fecha, comida = "almuerzo", p
 }
 
 const styles = StyleSheet.create({
-  rows: { gap: 8 },
-  alerta: { gap: 4 },
+  rows: { gap: spacing.sm },
+  alerta: { gap: spacing.xs },
 });

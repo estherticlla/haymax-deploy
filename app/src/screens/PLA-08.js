@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.bold,
     color: colors.green,
     textAlign: "center",
-    lineHeight: 24,
+    lineHeight: typography.lineHeights.relaxed,
   },
   dia: { color: colors.green, textDecorationLine: "underline" },
 });

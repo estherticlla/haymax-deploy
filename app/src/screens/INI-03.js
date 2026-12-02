@@ -46,17 +46,17 @@ export default function INI_03() {
     }
   };
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="INI-03" name={NOMBRE}>
         <K.Loading text="Buscando recetas por región…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="INI-03" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -65,7 +65,7 @@ export default function INI_03() {
   const recetas = (data && data.recetas) || [];
 
   return (
-    <Screen id="INI-03" name={NOMBRE}>
+    <Screen id="INI-03" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle
         title={region ? `Recetas de ${etiquetaRegion(region)}` : "Elige una región"}
         action={region ? "Actualizar" : undefined}

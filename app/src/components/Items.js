@@ -4,6 +4,7 @@ import Button from "./Button";
 import { stripEmoji, isEmoji } from "./Icon";
 import * as K from "./kit";
 import { etiqueta } from "../lib/a11y";
+import { interaction, spacing } from "../tokens";
 
 // Renderiza un item del wireframe (misma forma que prototipo/code.js) con el
 // kit de UI. Si el indice tiene destino en `links`, el elemento navega.
@@ -37,7 +38,7 @@ function renderOne(it, onPress) {
   const k = it[0];
   switch (k) {
     case "title":
-      return <K.TextLine text={it[1]} bold />;
+      return <K.TextLine text={it[1]} bold size="title" />;
     case "greet":
       return <K.Greet title={it[1]} sub={it[2]} />;
     case "sec":
@@ -121,7 +122,7 @@ export default function Items({ items = [], links = {} }) {
             el
           );
         return (
-          <View key={i} style={{ marginBottom: flush ? 4 : 12 }}>
+          <View key={i} style={{ marginBottom: flush ? spacing.xs : spacing.md }}>
             {node}
           </View>
         );
@@ -131,6 +132,6 @@ export default function Items({ items = [], links = {} }) {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 0 },
-  pressed: { opacity: 0.85 },
+  list: { gap: spacing.none },
+  pressed: { opacity: interaction.pressedOpacity },
 });

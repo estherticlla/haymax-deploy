@@ -75,6 +75,45 @@ test("un insumo con cantidad cero se considera faltante", () => {
   assert.deepEqual(D.faltantes({ ingredientes: ["Cebolla"] }, pantry), ["Cebolla"]);
 });
 
+test("resumenIngredientes excluye opcionales y escala los ingredientes requeridos", () => {
+  const receta = {
+    porciones: 2,
+    ingredientes_detalle: [
+      { nombre: "Arroz", cantidad: 1, unidad_medida: "taza" },
+      { nombre: "Aceite", cantidad: 1, unidad_medida: "cucharada", opcional: true },
+    ],
+  };
+  const pantry = [{ nombre: "Arroz", cantidad: 1, unidad: "taza" }];
+
+  assert.deepEqual(D.resumenIngredientes(receta, pantry, 2), {
+    total: 1,
+    disponibles: 1,
+    porConseguir: 0,
+    faltantes: [],
+  });
+  assert.deepEqual(D.resumenIngredientes(receta, pantry, 4), {
+    total: 1,
+    disponibles: 0,
+    porConseguir: 1,
+    faltantes: ["Arroz"],
+  });
+});
+
+test("resumenIngredientes sigue la disponibilidad de API para unidades no convertibles", () => {
+  const receta = {
+    porciones: 1,
+    ingredientes_detalle: [{ nombre: "Aceite", cantidad: 1, unidad_medida: "cucharada" }],
+  };
+  const pantry = [{ nombre: "Aceite", cantidad: 1, unidad: "taza" }];
+
+  assert.deepEqual(D.resumenIngredientes(receta, pantry, 1), {
+    total: 1,
+    disponibles: 1,
+    porConseguir: 0,
+    faltantes: [],
+  });
+});
+
 test("las regiones visibles corresponden a valores internos estables", () => {
   assert.deepEqual(R.REGIONES, [
     { value: "costa", label: "Costa" },

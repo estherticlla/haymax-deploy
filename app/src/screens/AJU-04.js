@@ -31,4 +31,4 @@ export default function AJU_04() {
   );
 }
 
-const styles = StyleSheet.create({ rows: { gap: 0, marginBottom: spacing.xs, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.xs } });
+const styles = StyleSheet.create({ rows: { gap: spacing.none, marginBottom: spacing.xs, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.xs } });

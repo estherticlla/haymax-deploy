@@ -1,10 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../tokens";
+import { colors, iconSizes } from "../tokens";
 
 // Iconografia profesional del app: sustituye los emojis del wireframe por
 // iconos vectoriales. Los símbolos del inventario se mapean a Ionicons.
 
 const MAP = {
+  house: "home-outline",
+  refrigerator: "basket-outline",
+  package: "basket-outline",
+  "calendar-days": "calendar-outline",
+  settings: "settings-outline",
+  "user-round": "person-outline",
+  bell: "notifications-outline",
+  plus: "add",
+  search: "search-outline",
+  trash2: "trash-outline",
+  pencil: "create-outline",
+  check: "checkmark",
+  "chevron-right": "chevron-forward",
   "📷": "camera-outline",
   "🔔": "notifications-outline",
   "📍": "location-outline",
@@ -32,7 +45,7 @@ const MAP = {
   "⚙": "settings-outline",
   "⚙️": "settings-outline",
   "💡": "bulb-outline",
-  "📦": "cube-outline",
+  "📦": "basket-outline",
   "💸": "cash-outline",
   "🌱": "leaf-outline",
 };
@@ -64,7 +77,7 @@ export function resolveIconName(char) {
 
 // 1.1.1 Contenido no textual: el icono es decorativo (oculto a lectores de pantalla)
 // salvo que se pase `accessibilityLabel`, en cuyo caso se expone como imagen con texto alternativo.
-export default function Icon({ name, size = 16, color = colors.text, style, accessibilityLabel }) {
+export default function Icon({ name, size = iconSizes.md, color = colors.text, style, accessibilityLabel }) {
   const ion = MAP[name] || name;
   const a11y = accessibilityLabel
     ? { accessible: true, accessibilityRole: "image", accessibilityLabel }

@@ -5,7 +5,7 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography } from "../tokens";
+import { borders, colors, iconSizes, interaction, layout, radius, spacing, typography } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getDespensa } from "../lib/api";
 import { focoVisible } from "../lib/a11y";
@@ -50,17 +50,17 @@ export default function DES_01() {
     };
   });
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="DES-01" name={NOMBRE}>
         <K.Loading text="Cargando tu despensa…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="DES-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -79,12 +79,12 @@ const { items } = data;
     : `${alertas} insumos requieren atención: vencen ${plazoAviso} o ya vencieron. Toca para revisar.`;
 
   return (
-    <Screen id="DES-01" name={NOMBRE}>
+    <Screen id="DES-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Header
         iniciales="D"
         title="Mi Despensa"
         sub="Administra tus insumos"
-        subIcon="cube-outline"
+        subIcon="basket-outline"
         alertas={alertas}
         showTop={false}
       />
@@ -111,14 +111,16 @@ const { items } = data;
           sub="Prueba otra categoría o limpia la búsqueda."
         />
       ) : (
-        lista.map((p) => (
-          <InsumoRow
-            key={p.id}
-            insumo={p}
-            diasAviso={data.diasAviso}
-            onPress={() => go("DES-02", { insumo: p.id })}
-          />
-        ))
+        <View style={styles.list}>
+          {lista.map((p) => (
+            <InsumoRow
+              key={p.id}
+              insumo={p}
+              diasAviso={data.diasAviso}
+              onPress={() => go("DES-02", { insumo: p.id })}
+            />
+          ))}
+        </View>
       )}
 
       <K.Note
@@ -159,8 +161,8 @@ function InsumoRow({ insumo, diasAviso, onPress }) {
     >
       <View style={styles.iconBox}>
         <Icon
-          name={CAT_ICON[insumo.categoria] || "cube-outline"}
-          size={18}
+          name={CAT_ICON[insumo.categoria] || "basket-outline"}
+          size={iconSizes.md}
           color={colors.primary}
         />
       </View>
@@ -176,7 +178,7 @@ function InsumoRow({ insumo, diasAviso, onPress }) {
           <Text style={[styles.badgeText, { color: est.color }]}>{est.label}</Text>
         </View>
       ) : null}
-      <Icon name="chevron-forward" size={20} color={colors.muted} />
+      <Icon name="chevron-forward" size={iconSizes.md} color={colors.muted} />
     </Pressable>
   );
 }
@@ -188,33 +190,40 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
+  list: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: borders.thin,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    minHeight: 60,
+    paddingVertical: spacing.compact,
+    paddingHorizontal: spacing.xs,
+    minHeight: layout.rowTallMinHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: interaction.pressedOpacity },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: layout.iconContainerMd,
+    height: layout.iconContainerMd,
+    borderRadius: radius.md,
     backgroundColor: colors.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
-  main: { flex: 1, gap: 2 },
+  main: { flex: 1, gap: spacing.xxs },
   name: {
-    fontSize: 15,
+    fontSize: typography.sizes.label,
     fontWeight: typography.weights.semibold,
     color: colors.text,
   },
   valor: {
-    fontSize: 13,
+    fontSize: typography.sizes.small,
     color: colors.sub,
   },
   vencimiento: {
@@ -222,10 +231,10 @@ const styles = StyleSheet.create({
     color: colors.sub,
   },
   badge: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    marginRight: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.badge,
+    paddingVertical: spacing.xxs,
+    marginRight: spacing.xs,
   },
   badgeText: {
     fontSize: typography.sizes.caption,

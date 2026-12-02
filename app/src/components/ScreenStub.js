@@ -1,6 +1,6 @@
 import { ScrollView, View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
-import { colors, radius, spacing, typography } from "../tokens";
+import { colors, layout, radius, spacing, typography } from "../tokens";
 import { SHOW_DEV_TAGS } from "../config";
 import AppBar from "./AppBar";
 import Items from "./Items";
@@ -43,15 +43,15 @@ export default function ScreenStub({ id, name, items = 0, links = {} }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
-  body: { padding: spacing.md, paddingBottom: 96 },
+  body: { padding: spacing.md, paddingBottom: layout.screenBottomPadding },
   chip: {
     alignSelf: "flex-start",
     backgroundColor: colors.primaryLight,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     marginBottom: spacing.md,
   },
-  chipText: { color: colors.primary, fontSize: typography.sizes.caption, fontWeight: typography.weights.bold, letterSpacing: 1 },
+  chipText: { color: colors.primary, fontSize: typography.sizes.caption, fontWeight: typography.weights.bold, letterSpacing: typography.tracking.wide },
   meta: { fontSize: typography.sizes.small, color: colors.sub, marginTop: spacing.md },
 });

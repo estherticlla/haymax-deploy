@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View, StyleSheet } from "react-native";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
+import AuthHeader, { AuthContainer } from "../components/AuthHeader";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
 import { spacing } from "../tokens";
@@ -38,13 +39,12 @@ export default function ACC_02() {
   };
 
   return (
-    <Screen id="ACC-02" name="Iniciar sesión">
-      <View style={styles.wrap}>
-        <View style={styles.intro}>
-          <K.TextLine text="Bienvenido de vuelta" bold />
-          <K.TextLine text="Ingresa con tu cuenta de Haymax para acceder a tu despensa y tus planes." />
-        </View>
-
+    <Screen id="ACC-02" name="Iniciar sesión" contentBottomPadding={spacing.lg}>
+      <AuthContainer>
+        <AuthHeader
+          title="Bienvenido de nuevo"
+          subtitle="Ingresa con tu cuenta de Haymax para acceder a tu despensa y tus planes."
+        />
         <View style={styles.form}>
           <K.InputField
             label="Correo electrónico"
@@ -73,15 +73,16 @@ export default function ACC_02() {
           />
         </View>
 
-        {error ? <K.Note text={error} alerta /> : null}
-
-        <Button
-          label={cargando ? "Iniciando sesión…" : "Iniciar sesión"}
-          full
-          onPress={entrarCuenta}
-          disabled={cargando}
-        />
-
+        <View style={styles.actions}>
+          {error ? <K.Note text={error} alerta /> : null}
+          <Button
+            label={cargando ? "Iniciando sesión…" : "Iniciar sesión"}
+            full
+            loading={cargando}
+            onPress={entrarCuenta}
+            disabled={cargando}
+          />
+        </View>
         <View style={styles.footer}>
           <K.LinkText
             label="¿No tienes cuenta? Regístrate"
@@ -89,26 +90,20 @@ export default function ACC_02() {
             onPress={() => go("ACC-03")}
           />
         </View>
-      </View>
+      </AuthContainer>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  // 48 + 16 del Screen = 64px desde el borde superior
-  // 8 + 16 del Screen = 24px de margen lateral
-  wrap: {
-    paddingTop: 48,
-    paddingHorizontal: spacing.sm,
-  },
-  intro: {
-    marginBottom: spacing.xl,   // 32px antes de los campos
-  },
   form: {
-    gap: 12,
-    marginBottom: spacing.lg,   // 24px antes del botón / error
+    gap: spacing.md,
+    marginBottom: spacing.authSection,
+  },
+  actions: {
+    gap: spacing.md,
   },
   footer: {
-    marginTop: spacing.md,      // 16px extra antes del link de registro
+    marginTop: spacing.md,
   },
 });

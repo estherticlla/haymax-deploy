@@ -49,17 +49,17 @@ export default function PLA_01({ receta, plan: planId, porciones: porcGuardadas,
   const [guardo, setGuardo] = useState(false);
   const [aviso, setAviso] = useState("");
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PLA-01" name={NOMBRE}>
         <K.Loading text="Cargando…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PLA-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -95,7 +95,7 @@ export default function PLA_01({ receta, plan: planId, porciones: porcGuardadas,
   };
 
   return (
-    <Screen id="PLA-01" name={NOMBRE}>
+    <Screen id="PLA-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle title={planId != null ? "Paso 1 de 2 · editar plan" : "Paso 1 de 2"} />
       <K.Card
         thumb={r.imagen}
@@ -115,13 +115,16 @@ export default function PLA_01({ receta, plan: planId, porciones: porcGuardadas,
         }}
       />
       <K.TextLine text="La semana completa se edita en tu plan (7 días)." />
-      <K.Chips
+      <K.SegmentedControl
         items={COMIDAS.map((c) => c[0])}
         active={(COMIDAS.find((c) => c[1] === comida) || COMIDAS[1])[0]}
         onPressItem={(label) => {
           const c = COMIDAS.find((x) => x[0] === label);
           if (c) setComida(c[1]);
         }}
+        accessibilityRole="radio"
+        groupRole="radiogroup"
+        groupLabel="Comida para planificar"
       />
       <View style={styles.rows}>
         <K.EditStepper

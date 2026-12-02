@@ -4,8 +4,9 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography, layout } from "../tokens";
+import { colors, interaction, spacing, typography, layout, radius } from "../tokens";
 import { confirmarEscaneo, getEscaneoPendiente } from "../lib/api";
+import { focoVisible } from "../lib/a11y";
 
 export default function DES_05() {
   const [escaneo] = useState(() => getEscaneoPendiente());
@@ -57,7 +58,7 @@ export default function DES_05() {
             <View key={item.id} style={styles.itemCard}>
               <View style={styles.itemHeader}>
                 <Text style={styles.itemTitle}>Producto {index + 1}</Text>
-                <Pressable style={styles.removeButton} onPress={() => quitar(item.id)} accessibilityRole="button" accessibilityLabel={`Quitar ${item.nombre || `producto ${index + 1}`}`}>
+                <Pressable style={(state) => [styles.removeButton, state.pressed && styles.pressed, focoVisible(state)]} onPress={() => quitar(item.id)} accessibilityRole="button" accessibilityLabel={`Quitar ${item.nombre || `producto ${index + 1}`}`} accessibilityState={{ disabled: false }}>
                   <Text style={styles.remove}>Quitar</Text>
                 </Pressable>
               </View>
@@ -103,12 +104,13 @@ export default function DES_05() {
 }
 
 const styles = StyleSheet.create({
-  preview: { width: "100%", height: 180, borderRadius: 12, backgroundColor: colors.greyBg },
-  itemCard: { gap: spacing.sm, borderRadius: 14, padding: spacing.md, backgroundColor: colors.white },
+  preview: { width: "100%", height: layout.previewHeight, borderRadius: radius.md, backgroundColor: colors.greyBg },
+  itemCard: { gap: spacing.sm, borderRadius: radius.lg, padding: spacing.md, backgroundColor: colors.white },
   itemHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
   itemTitle: { color: colors.text, fontSize: typography.sizes.label, fontWeight: typography.weights.semibold },
   removeButton: { minWidth: layout.controlMinSize, minHeight: layout.controlMinSize, justifyContent: "center", alignItems: "center" },
-  remove: { color: colors.red, fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, padding: 8 },
+  pressed: { opacity: interaction.pressedOpacity },
+  remove: { color: colors.red, fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, padding: spacing.sm },
   quantityRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   quantity: { flexGrow: 1, minWidth: layout.controlMinSize },
   unit: { flexGrow: 1, minWidth: layout.controlMinSize },

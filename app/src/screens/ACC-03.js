@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View, StyleSheet } from "react-native";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
+import AuthHeader, { AuthContainer } from "../components/AuthHeader";
 import RegionSelect from "../components/RegionSelect";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
@@ -64,13 +65,12 @@ export default function ACC_03() {
   };
 
   return (
-    <Screen id="ACC-03" name="Crear cuenta">
-      <View style={styles.wrap}>
-        <View style={styles.intro}>
-          <K.TextLine text="Regístrate en Haymax" bold />
-          <K.TextLine text="Tu cuenta guardará tu perfil, despensa y planificación." />
-        </View>
-
+    <Screen id="ACC-03" name="Crear cuenta" contentBottomPadding={spacing.lg}>
+      <AuthContainer>
+        <AuthHeader
+          title="Regístrate en Haymax"
+          subtitle="Tu cuenta guardará tu perfil, despensa y planificación."
+        />
         <View style={styles.form}>
           <K.InputField
             label="Nombre completo"
@@ -120,16 +120,16 @@ export default function ACC_03() {
           />
         </View>
 
-        {error ? <K.Note text={error} alerta /> : null}
-
-        <Button
-          label={cargando ? "Creando cuenta…" : "Crear cuenta"}
-          full
-          loading={cargando}
-          onPress={crearCuenta}
-          disabled={cargando}
-        />
-
+        <View style={styles.actions}>
+          {error ? <K.Note text={error} alerta /> : null}
+          <Button
+            label={cargando ? "Creando cuenta…" : "Crear cuenta"}
+            full
+            loading={cargando}
+            onPress={crearCuenta}
+            disabled={cargando}
+          />
+        </View>
         <View style={styles.footer}>
           <K.LinkText
             label="¿Ya tienes cuenta? Inicia sesión"
@@ -137,23 +137,17 @@ export default function ACC_03() {
             onPress={() => go("ACC-02")}
           />
         </View>
-      </View>
+      </AuthContainer>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    paddingTop: 32,
-    paddingHorizontal: spacing.sm,
-  },
-  intro: {
-    marginBottom: spacing.lg,
-  },
   form: {
-    gap: 12,
-    marginBottom: spacing.lg,
+    gap: spacing.md,
+    marginBottom: spacing.authSection,
   },
+  actions: { gap: spacing.md },
   footer: {
     marginTop: spacing.md,
   },

@@ -4,7 +4,7 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
 import { go, replaceTo } from "../lib/nav";
-import { colors } from "../tokens";
+import { colors, spacing } from "../tokens";
 import { anunciar } from "../lib/a11y";
 import useApi from "../hooks/useApi";
 import {
@@ -18,7 +18,7 @@ import {
   planificarPlato,
 } from "../lib/api";
 import { hoyIso, lunesDeIso } from "../lib/fechas";
-import { norm, precioPorPorcion, ahorroPorPorcion, soles, dificultadTexto } from "../lib/domain";
+import { norm, resumenIngredientes, precioPorPorcion, ahorroPorPorcion, soles, dificultadTexto } from "../lib/domain";
 
 const NOMBRE = "Detalle de receta";
 
@@ -34,17 +34,17 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   const [errorPlan, setErrorPlan] = useState("");
   const [planificadoLocal, setPlanificadoLocal] = useState(false);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="REC-02" name={NOMBRE}>
         <K.Loading text="Cargando receta…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="REC-02" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -66,25 +66,33 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   const puedeCocinar = !!planDeHoy;
   const estaPlanificado = planificadoLocal || !!planId || !!planDeLaReceta;
   const favorito = favLocal == null ? !!r.esFavorito : favLocal;
-  const faltantes = (data.disponibilidad && data.disponibilidad.faltantes) || [];
-  const faltaIngrediente = (nombre) => faltantes.some((f) => norm(f).includes(norm(nombre)));
+  const porcionesIngredientes = Number(planDeLaReceta && planDeLaReceta.porciones) || r.porciones;
+  const resumen = resumenIngredientes(r, data.pantry, porcionesIngredientes);
+  const faltantesLista = (data.disponibilidad && data.disponibilidad.faltantes) || [];
   const ahorro = ahorroPorPorcion(r);
   const pasos = Array.isArray(r.pasos) ? r.pasos : [];
 
+  const tieneDetalleIngredientes = r.ingredientes_detalle && r.ingredientes_detalle.length;
   const ingredientes =
-    r.ingredientes_detalle && r.ingredientes_detalle.length
+    tieneDetalleIngredientes
       ? r.ingredientes_detalle.map((i) => ({
-          key: String(i.id),
+          key: String(i.id ?? `${i.nombre}-${i.orden ?? ""}`),
           nombre: i.nombre,
+          clave: i.nombre,
           label: [i.cantidad, i.unidad_medida, i.nombre].filter((x) => x != null && x !== "").join(" "),
           opcional: !!i.opcional,
         }))
       : (r.ingredientes || []).map((s, idx) => ({
-          key: s + idx,
+          key: `${s}-${idx}`,
           nombre: s.replace(/^[0-9.,]+\s*\S*\s*(de\s+)?/i, ""),
+          clave: s,
           label: s,
           opcional: false,
         }));
+  const faltantesSet = new Set(resumen.faltantes.map(norm));
+  const ingredientesDisponibles = ingredientes.filter((ing) => !ing.opcional && !faltantesSet.has(norm(ing.clave)));
+  const ingredientesPorConseguir = ingredientes.filter((ing) => !ing.opcional && faltantesSet.has(norm(ing.clave)));
+  const ingredientesOpcionales = ingredientes.filter((ing) => ing.opcional);
 
   const alternarFavorito = async () => {
     const nuevo = !favorito;
@@ -134,11 +142,11 @@ export default function REC_02({ receta, fecha, comida, planId }) {
       }
 
       planGuardado = true;
-      await enviarFaltantesALista(faltantes);
+      await enviarFaltantesALista(faltantesLista);
       setPlanificadoLocal(true);
       recargar();
 
-      const mensaje = faltantes.length
+      const mensaje = faltantesLista.length
         ? "Plato planificado. Se agregaron los faltantes a tu lista de compras."
         : "Plato planificado. No tienes faltantes por agregar a tu lista de compras.";
       anunciar(mensaje);
@@ -156,7 +164,7 @@ export default function REC_02({ receta, fecha, comida, planId }) {
   };
 
   return (
-    <Screen id="REC-02" name={NOMBRE}>
+    <Screen id="REC-02" name={NOMBRE} statusError={error} onRetry={recargar}>
       <View style={styles.heroWrap}>
         <K.Hero
           imagen={r.imagen}
@@ -182,20 +190,58 @@ export default function REC_02({ receta, fecha, comida, planId }) {
       />
 
       <K.SectionTitle title="Ingredientes" />
-      <View style={styles.rows}>
-        {ingredientes.map((ing) => {
-          const ok = ing.opcional || !faltaIngrediente(ing.nombre);
-          return (
-            <K.Row
-              key={ing.key}
-              label={ing.label}
-              value={ing.opcional ? "Opcional" : ok ? "En stock" : "Falta"}
-              valueColor={ing.opcional ? colors.muted : ok ? undefined : colors.amber}
-              icon={ing.opcional ? "☆" : ok ? "✓" : "!"}
-            />
-          );
-        })}
-      </View>
+      {resumen.total > 0 ? (
+        <K.TextLine
+          text={resumen.porConseguir === 0
+            ? "Todos los ingredientes están en tu despensa."
+            : `${resumen.disponibles} de ${resumen.total} ingredientes disponibles · ${resumen.porConseguir} por conseguir`}
+          bold
+        />
+      ) : (
+        <K.TextLine text="Esta receta no tiene ingredientes requeridos registrados." />
+      )}
+      {ingredientesDisponibles.length > 0 ? (
+        <>
+          <K.SectionTitle title="Disponibles en tu despensa" />
+          <View style={styles.rows}>
+            {ingredientesDisponibles.map((ing) => (
+              <K.Row
+                key={ing.key}
+                label={ing.label}
+                value="En tu despensa"
+                valueColor={colors.green}
+                icon="checkmark"
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+      {ingredientesPorConseguir.length > 0 ? (
+        <>
+          <K.SectionTitle title="Por conseguir" />
+          <View style={styles.rows}>
+            {ingredientesPorConseguir.map((ing) => (
+              <K.Row
+                key={ing.key}
+                label={ing.label}
+                value="Por conseguir"
+                valueColor={colors.amber}
+                icon="alert-circle-outline"
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+      {ingredientesOpcionales.length > 0 ? (
+        <>
+          <K.SectionTitle title="Opcionales" />
+          <View style={styles.rows}>
+            {ingredientesOpcionales.map((ing) => (
+              <K.Row key={ing.key} label={ing.label} value="Opcional" valueColor={colors.muted} icon="☆" />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <K.SectionTitle title="Preparación" />
       {pasos.length > 0 ? (
@@ -206,7 +252,7 @@ export default function REC_02({ receta, fecha, comida, planId }) {
 
       <K.Card
         title="Balance nutricional"
-        sub={`${r.calorias > 0 ? `${r.calorias} kcal por porción` : "Información nutricional no disponible"} · rinde ${r.porciones} porciones · ${faltantes.length === 0 ? "todo disponible" : `faltan ${faltantes.length} insumos`}`}
+        sub={`${r.calorias > 0 ? `${r.calorias} kcal por porción` : "Información nutricional no disponible"} · rinde ${r.porciones} porciones · ${resumen.porConseguir === 0 ? "todo disponible" : `faltan ${resumen.porConseguir} ingredientes`}`}
       />
 
       {errorPlan ? <K.Banner title={errorPlan} tone="RED" /> : null}
@@ -233,7 +279,7 @@ export default function REC_02({ receta, fecha, comida, planId }) {
 }
 
 const styles = StyleSheet.create({
-  rows: { gap: 0 },
+  rows: { gap: spacing.none },
   heroWrap: { position: "relative" },
-  heart: { position: "absolute", top: 12, right: 12 },
+  heart: { position: "absolute", top: spacing.compact, right: spacing.compact },
 });

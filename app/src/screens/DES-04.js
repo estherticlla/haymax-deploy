@@ -116,6 +116,7 @@ export default function DES_04({ autoPick }) {
         modo={modo}
         hint="Encuadra tu boleta o lista con buena luz"
         onPress={tomarFoto}
+        disabled={procesando}
       />
       <Button
         label="Subir archivo de galería"
@@ -125,7 +126,7 @@ export default function DES_04({ autoPick }) {
         onPress={elegirImagen}
       />
       {error ? <K.ErrorState text={error} /> : null}
-      {procesando ? <K.Loading text="Analizando la imagen con Gemini…" /> : null}
+      {procesando ? <K.Loading text="Procesando la foto…" /> : null}
     </Screen>
   );
 }

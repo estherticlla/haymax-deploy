@@ -6,6 +6,7 @@ import Icon from "../components/Icon";
 import { go } from "../lib/nav";
 import useApi from "../hooks/useApi";
 import { getInicio } from "../lib/api";
+import { resumenIngredientes } from "../lib/domain";
 import { colors, radius, shadows, spacing, typography } from "../tokens";
 
 const NOMBRE = "Inicio: plato planeado hoy";
@@ -13,22 +14,22 @@ const NOMBRE = "Inicio: plato planeado hoy";
 export default function INI_01() {
   const { data, loading, error, recargar } = useApi(getInicio);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="INI-01" name={NOMBRE}>
         <K.Loading text="Cargando tu inicio…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="INI-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
 
-  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, disponibilidadHoy, fechaObjetivo, esManana, stats, shop, balance, atencion } = data;
+  const { hoy, primerNombre, inicial, plan, recetaHoy, sugerida, fechaObjetivo, esManana, stats, pantry, balance, atencion } = data;
   const comida = (plan && plan.comida) || "almuerzo";
   const hayPlan = !!plan;
   const planParaHoy = hayPlan && !esManana;
@@ -36,28 +37,36 @@ export default function INI_01() {
   const platoTarjeta = hayPlan ? recetaHoy : sugerida || recetaHoy;
 
   return (
-    <Screen id="INI-01" name={NOMBRE}>
+    <Screen id="INI-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Header iniciales={inicial} title={`Hola, ${primerNombre}`} sub={hoy.fecha} alertas={atencion} />
 
       {platoTarjeta ? (
         <TarjetaPlatoHoy
           receta={platoTarjeta}
-          disponibilidad={disponibilidadHoy}
+          pantry={pantry}
           comida={comida}
           porciones={(plan && plan.porciones) || platoTarjeta.porciones}
           hayPlan={hayPlan}
           esManana={!!esManana}
           preparado={preparado}
           onVerDetalle={() => go("REC-02", { receta: platoTarjeta.id, fecha: fechaObjetivo, comida, planId: plan && plan.id })}
+          onPlanificar={() => go("PLA-01", {
+            receta: platoTarjeta.id,
+            fecha: fechaObjetivo,
+            comida,
+            ...(hayPlan ? { plan: plan.id, porciones: plan.porciones } : {}),
+          })}
+          onVerIngredientes={() => go("REC-02", { receta: platoTarjeta.id, fecha: fechaObjetivo, comida, planId: plan && plan.id })}
         />
       ) : (
         <K.EmptyState title="Aún no hay recetas disponibles" sub="Vuelve a intentar en unos momentos." />
       )}
-      <K.Card
-        title="Ingredientes faltantes"
-        sub={`${shop.listos} de ${shop.total} ingredientes listos`}
-        right="Ver"
-        onPress={() => go("COM-01")}
+      <K.QuickAction
+        icon="restaurant-outline"
+        label="Planificar un plato nuevo"
+        sub="Elige una receta diferente para tu plan"
+        variant="primary"
+        onPress={() => go("PLA-09", { fecha: fechaObjetivo, comida })}
       />
 
       <K.SectionTitle title="Acciones rápidas" />
@@ -76,13 +85,6 @@ export default function INI_01() {
           onPress={() => (planParaHoy ? go("PRE-01", { receta: recetaHoy.id }) : go("REC-01"))}
         />
       )}
-      <K.QuickAction
-        icon="restaurant-outline"
-        label="Planificar un plato nuevo"
-        sub="Abre tu plan semanal"
-        variant="primary"
-        onPress={() => go("PLA-09")}
-      />
       <K.QuickAction
         icon="calendar-outline"
         label="Ver mi plan de la semana"
@@ -116,64 +118,73 @@ export default function INI_01() {
   );
 }
 
-function resumenInsumos(receta, disponibilidad) {
-  const detalle = (receta.ingredientes_detalle || []).filter((ingrediente) => !ingrediente.opcional);
-  const ingredientes = detalle.length ? detalle : receta.ingredientes || [];
-  const total = ingredientes.length;
-  const tieneDisponibilidad = !!disponibilidad && (
-    Array.isArray(disponibilidad.faltantes) ||
-    disponibilidad.faltantes_count != null ||
-    disponibilidad.cobertura != null
-  );
-  if (!total || !tieneDisponibilidad) return { listos: 0, total, tieneDisponibilidad };
-
-  const faltantes = Array.isArray(disponibilidad && disponibilidad.faltantes)
-    ? new Set(disponibilidad.faltantes).size
-    : Math.max(0, Number(disponibilidad && disponibilidad.faltantes_count) || 0);
-  return { listos: Math.max(0, total - faltantes), total, tieneDisponibilidad };
-}
-
-function TarjetaPlatoHoy({ receta, disponibilidad, comida, porciones, hayPlan, esManana, preparado, onVerDetalle }) {
-  const { listos, total, tieneDisponibilidad } = resumenInsumos(receta, disponibilidad);
-  const todosListos = tieneDisponibilidad && total > 0 && listos === total;
+function TarjetaPlatoHoy({ receta, pantry, comida, porciones, hayPlan, esManana, preparado, onVerDetalle, onPlanificar, onVerIngredientes }) {
+  const resumen = resumenIngredientes(receta, pantry, porciones);
+  const todosDisponibles = resumen.total > 0 && resumen.disponibles === resumen.total;
   const etiquetaEstado = hayPlan
     ? esManana ? "Plato planeado mañana" : "Plato planeado hoy"
     : esManana ? "Recomendado para mañana" : "Recomendado para hoy";
-  const textoDisponibilidad = tieneDisponibilidad && total ? `${listos} de ${total} insumos listos` : "Ingredientes por revisar";
-  const accion = hayPlan ? (esManana ? "Ver receta" : "Ver preparación") : "Planificar este plato";
+  const textoDisponibilidad = todosDisponibles
+    ? "Todos disponibles"
+    : `${resumen.porConseguir} por conseguir`;
+  const detalleComida = `${esManana ? "Mañana · " : ""}${comida} · ${porciones || 1} porciones${preparado ? " · preparado" : ""}`;
 
   return (
     <View style={styles.platoCard}>
       <View style={styles.platoHero}>
-        <K.Hero imagen={receta.imagen} title={receta.nombre} time={receta.minutos ? `${receta.minutos} min` : undefined} />
+        <K.Hero
+          imagen={receta.imagen}
+          title={receta.nombre}
+          time={receta.minutos ? `${receta.minutos} min` : undefined}
+          meta={detalleComida}
+          metaIcon="restaurant-outline"
+        />
         <View style={styles.tipoBadge} accessible accessibilityLabel={etiquetaEstado}>
           <Icon name={hayPlan ? "calendar" : "sparkles"} size={typography.sizes.caption} color={colors.primaryDark} />
           <Text style={styles.tipoBadgeText}>{etiquetaEstado}</Text>
         </View>
-        <View
-          style={[styles.disponibilidadBadge, todosListos ? styles.disponibilidadOk : styles.disponibilidadPendiente]}
-          accessible
-          accessibilityLabel={textoDisponibilidad}
-        >
-          <Icon name={todosListos ? "checkmark-circle" : "basket-outline"} size={typography.sizes.caption} color={todosListos ? colors.green : colors.amber} />
-          <Text style={[styles.disponibilidadText, { color: todosListos ? colors.green : colors.amber }]}>{textoDisponibilidad}</Text>
-        </View>
+        {resumen.total > 0 ? (
+          <View
+            style={[styles.disponibilidadBadge, todosDisponibles ? styles.disponibilidadOk : styles.disponibilidadPendiente]}
+            accessible
+            accessibilityLabel={textoDisponibilidad}
+          >
+            <Icon name={todosDisponibles ? "checkmark-circle" : "basket-outline"} size={typography.sizes.caption} color={todosDisponibles ? colors.green : colors.amber} />
+            <Text style={[styles.disponibilidadText, { color: todosDisponibles ? colors.green : colors.amber }]}>{textoDisponibilidad}</Text>
+          </View>
+        ) : null}
       </View>
       <View style={styles.platoContenido}>
-        <View style={styles.metaFila}>
-          <Icon name="restaurant-outline" size={typography.sizes.caption} color={colors.muted} />
-          <Text style={styles.metaTexto}>{`${esManana ? "Mañana · " : ""}${comida} · ${porciones || 1} porciones${preparado ? " · preparado" : ""}`}</Text>
-        </View>
         <Button
-          label={accion}
-          iconName={hayPlan ? "restaurant-outline" : "calendar-outline"}
-          variant={hayPlan ? "outline" : "primary"}
-          rounded
+          label="Ver receta"
+          variant="outline"
           full
           onPress={onVerDetalle}
-          accessibilityLabel={`${accion} ${receta.nombre}`}
+          accessibilityLabel={`Ver receta ${receta.nombre}`}
           accessibilityHint="Abre el detalle de la receta"
         />
+        <Button
+          label={hayPlan ? "Cambiar planificación" : "Planificar"}
+          variant="outline"
+          full
+          onPress={onPlanificar}
+          accessibilityLabel={`${hayPlan ? "Cambiar planificación de" : "Planificar"} ${receta.nombre}`}
+          accessibilityHint={hayPlan ? "Abre la planificación actual para editarla" : "Abre el flujo para programar este plato"}
+        />
+        {resumen.total > 0 ? (
+          <View style={styles.resumenIngredientes}>
+            <K.TextLine
+              text={todosDisponibles
+                ? "Todos los ingredientes están en tu despensa."
+                : `${resumen.disponibles} de ${resumen.total} ingredientes disponibles`}
+              bold
+            />
+            {resumen.porConseguir > 0 ? (
+              <K.TextLine text={`${resumen.porConseguir} ${resumen.porConseguir === 1 ? "ingrediente" : "ingredientes"} por conseguir`} />
+            ) : null}
+            <K.LinkText label="Ver ingredientes" align="LEFT" onPress={onVerIngredientes} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -210,6 +221,5 @@ const styles = StyleSheet.create({
   disponibilidadPendiente: { backgroundColor: colors.amberBg },
   disponibilidadText: { fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold },
   platoContenido: { padding: spacing.md, gap: spacing.sm },
-  metaFila: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  metaTexto: { fontSize: typography.sizes.body, color: colors.sub },
+  resumenIngredientes: { gap: spacing.xs, paddingTop: spacing.xs },
 });

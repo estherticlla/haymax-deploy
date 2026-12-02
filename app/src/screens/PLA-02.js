@@ -3,6 +3,7 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
+import { spacing } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getReceta } from "../lib/api";
 
@@ -11,17 +12,17 @@ const NOMBRE = "Confirmación: plato agregado al plan";
 export default function PLA_02({ receta, porciones, dia }) {
   const { data, loading, error, recargar } = useApi(() => getReceta(receta));
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PLA-02" name={NOMBRE}>
         <K.Loading text="Guardando en tu plan…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PLA-02" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -29,7 +30,7 @@ export default function PLA_02({ receta, porciones, dia }) {
   const r = data.receta;
 
   return (
-    <Screen id="PLA-02" name={NOMBRE}>
+    <Screen id="PLA-02" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.CheckCircle title="Plato agregado a tu plan" />
       <K.SectionTitle title={`Se usarán (${dia || "Hoy"} · ${porciones || r.porciones} porciones)`} />
       <View style={styles.rows}>
@@ -44,4 +45,4 @@ export default function PLA_02({ receta, porciones, dia }) {
   );
 }
 
-const styles = StyleSheet.create({ rows: { gap: 0 } });
+const styles = StyleSheet.create({ rows: { gap: spacing.none } });

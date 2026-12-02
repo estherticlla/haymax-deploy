@@ -11,7 +11,7 @@ export default function RegionSelect({
   return (
     <View>
       <K.TextLine text={label} bold />
-      <K.Chips
+      <K.SegmentedControl
         items={REGIONES.map(({ label: regionLabel }) => regionLabel)}
         active={etiquetaRegion(value)}
         onPressItem={(regionLabel) => onChange?.(valorDeEtiquetaRegion(regionLabel))}

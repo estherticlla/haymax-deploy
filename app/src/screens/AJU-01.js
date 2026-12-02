@@ -5,7 +5,7 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go, replaceTo } from "../lib/nav";
-import { colors, spacing, typography } from "../tokens";
+import { colors, iconSizes, interaction, layout, radius, spacing, typography } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getSesion, cerrarSesion } from "../lib/api";
 import { anunciar, focoVisible } from "../lib/a11y";
@@ -77,16 +77,16 @@ export default function AJU_01() {
     }
   };
 
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="AJU-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
 
   return (
-    <Screen id="AJU-01" name={NOMBRE}>
+    <Screen id="AJU-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Header
         iniciales="A"
         title="Ajustes"
@@ -119,7 +119,7 @@ export default function AJU_01() {
       {errorNotif ? <K.Note text={errorNotif} alerta /> : null}
 
       <K.SectionTitle title="Avisar con 1 o 2 días de anticipación" />
-      <K.Chips
+      <K.SegmentedControl
         items={["1 día", "2 días"]}
         active={diasAviso === 1 ? "1 día" : "2 días"}
         onPressItem={cambiarAnticipacion}
@@ -127,7 +127,6 @@ export default function AJU_01() {
         accessibilityRole="radio"
         groupRole="radiogroup"
         groupLabel="Avisar con 1 o 2 días de anticipación"
-        minTarget
         hintItem="Elige cuándo avisarte antes del vencimiento"
       />
       {errorAnticipacion ? <K.Note text={errorAnticipacion} alerta /> : null}
@@ -183,7 +182,7 @@ function SettingRow({ icon, label, value, valueColor, onPress, disabled, hint, t
       style={(state) => [styles.row, state.pressed && styles.pressed, disabled && styles.rowDisabled, focoVisible(state)]}
     >
       <View style={styles.iconBox}>
-        <Icon name={icon} size={18} color={colors.primary} />
+        <Icon name={icon} size={iconSizes.md} color={colors.primary} />
       </View>
       <View style={styles.rowMain}>
         <Text style={styles.rowLabel}>{label}</Text>
@@ -194,7 +193,7 @@ function SettingRow({ icon, label, value, valueColor, onPress, disabled, hint, t
           <View style={[styles.pillDot, toggleOn && styles.pillDotOn]} />
         </View>
       ) : (
-        <Icon name="chevron-forward" size={18} color={colors.muted} />
+        <Icon name="chevron-forward" size={iconSizes.md} color={colors.muted} />
       )}
     </Pressable>
   );
@@ -202,39 +201,37 @@ function SettingRow({ icon, label, value, valueColor, onPress, disabled, hint, t
 
 const styles = StyleSheet.create({
   section: {
-    fontSize: typography.sizes.caption,
-    letterSpacing: 1,
+    fontSize: typography.sizes.section,
     fontWeight: typography.weights.semibold,
-    color: colors.muted,
+    color: colors.text,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
-    textTransform: "uppercase",
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    minHeight: 56,
+    paddingVertical: spacing.compact,
+    paddingHorizontal: spacing.xs,
+    minHeight: layout.rowComfortMinHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  rowDisabled: { opacity: 0.5 },
-  pressed: { opacity: 0.6 },
+  rowDisabled: { opacity: interaction.disabledOpacity },
+  pressed: { opacity: interaction.pressedOpacity },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: layout.iconContainerMd,
+    height: layout.iconContainerMd,
+    borderRadius: radius.md,
     backgroundColor: colors.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
-  rowMain: { flex: 1, gap: 2 },
-  rowLabel: { fontSize: 15, fontWeight: typography.weights.medium, color: colors.text },
-  rowValue: { fontSize: 13, color: colors.sub },
-  pillToggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.track, padding: 3 },
+  rowMain: { flex: 1, gap: spacing.xxs },
+  rowLabel: { fontSize: typography.sizes.label, fontWeight: typography.weights.medium, color: colors.text },
+  rowValue: { fontSize: typography.sizes.small, color: colors.sub },
+  pillToggle: { width: layout.toggleTrackWidth, height: layout.toggleTrackHeight, borderRadius: radius.pill, backgroundColor: colors.track, padding: layout.toggleInset },
   pillToggleOn: { backgroundColor: colors.primary },
-  pillDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white },
+  pillDot: { width: layout.toggleThumb, height: layout.toggleThumb, borderRadius: radius.pill, backgroundColor: colors.white },
   pillDotOn: { alignSelf: "flex-end" },
 });

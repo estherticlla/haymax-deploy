@@ -3,6 +3,7 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
+import { spacing } from "../tokens";
 
 export default function INI_02() {
   return (
@@ -23,4 +24,4 @@ export default function INI_02() {
   );
 }
 
-const styles = StyleSheet.create({ rows: { gap: 0 } });
+const styles = StyleSheet.create({ rows: { gap: spacing.none } });

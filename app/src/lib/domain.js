@@ -33,7 +33,7 @@ export function ingredienteCubierto(ingrediente, pantry = pantryMock) {
 }
 
 export function faltantes(receta, pantry = pantryMock) {
-  return receta.ingredientes.filter((i) => !ingredienteCubierto(i, pantry));
+  return (receta.ingredientes || []).filter((i) => !ingredienteCubierto(i, pantry));
 }
 
 // — Persona 4 · planificación (mínimos por porción) ——————————————————
@@ -62,11 +62,26 @@ export function ingredienteAlcanza(receta, pantry = pantryMock, porciones) {
     if (ing.opcional) continue;
     const requerido = aBaseCantidad((Number(ing.cantidad) || 0) * base, ing.unidad_medida);
     const enCasa = buscarEnPantry(pantry, ing.nombre, ing.producto_id);
-    const mismoBucket = enCasa && bucketUnidad(enCasa.unidad) === bucketUnidad(ing.unidad_medida);
+    const mismoBucket = enCasa && bucketDisponibilidad(enCasa.unidad) === bucketDisponibilidad(ing.unidad_medida);
     const disp = mismoBucket ? aBaseCantidad(enCasa.cantidad, enCasa.unidad) : 0;
     if (disp < requerido - 1e-9) deficit.push(ing.nombre);
   }
   return { alcanza: deficit.length === 0, faltantes: deficit };
+}
+
+export function resumenIngredientes(receta, pantry = pantryMock, porciones) {
+  const detalle = receta.ingredientes_detalle || [];
+  const total = detalle.length
+    ? detalle.filter((ingrediente) => !ingrediente.opcional).length
+    : (receta.ingredientes || []).length;
+  const { faltantes } = ingredienteAlcanza(receta, pantry, porciones);
+
+  return {
+    total,
+    disponibles: Math.max(0, total - faltantes.length),
+    porConseguir: faltantes.length,
+    faltantes,
+  };
 }
 
 export function puedePreparar(receta, pantry = pantryMock) {
@@ -140,7 +155,7 @@ export function balanceSemanal() {
 function buscarEnPantry(pantry = [], nombre, productoId) {
   const objetivo = norm(nombre);
   const porId = productoId != null ? pantry.filter((p) => p.producto_id != null && Number(p.producto_id) === Number(productoId)) : [];
-  if (porId.length) return porId.reduce((acc, p) => ({ ...acc, cantidad: Number(acc.cantidad) + Number(p.cantidad) }), porId[0]);
+  if (porId.length) return porId.slice(1).reduce((acc, p) => ({ ...acc, cantidad: Number(acc.cantidad) + Number(p.cantidad) }), porId[0]);
   const porNombre = pantry.filter((p) => {
     const n = norm(p.nombre);
     if (!n || !objetivo) return false;
@@ -149,7 +164,7 @@ function buscarEnPantry(pantry = [], nombre, productoId) {
     const largo = n.length <= objetivo.length ? objetivo : n;
     return corto.length >= 4 && largo.includes(corto);
   });
-  if (porNombre.length) return porNombre.reduce((acc, p) => ({ ...acc, cantidad: Number(acc.cantidad) + Number(p.cantidad) }), porNombre[0]);
+  if (porNombre.length) return porNombre.slice(1).reduce((acc, p) => ({ ...acc, cantidad: Number(acc.cantidad) + Number(p.cantidad) }), porNombre[0]);
   return null;
 }
 
@@ -182,7 +197,10 @@ export function familiaUnidad(u) {
   return n;
 }
 
-const bucketUnidad = familiaUnidad;
+function bucketDisponibilidad(unidad) {
+  const familia = familiaUnidad(unidad);
+  return familia === "peso" || familia === "volumen" ? familia : "unidad";
+}
 
 const redondear = (n) => Math.round(n * 1000) / 1000;
 

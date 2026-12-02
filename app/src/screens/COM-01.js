@@ -5,8 +5,9 @@ import Screen from "../components/Screen";
 import Icon from "../components/Icon";
 import Button from "../components/Button";
 import * as K from "../components/kit";
-import { colors, spacing, typography } from "../tokens";
+import { borders, colors, iconSizes, interaction, layout, radius, spacing, typography } from "../tokens";
 import { anunciar, focoVisible } from "../lib/a11y";
+import conTiempoLimite from "../lib/conTiempoLimite";
 import {
   getCompras,
   getDespensa,
@@ -52,7 +53,7 @@ export default function COM_01() {
       setError(null);
     }
     try {
-      const [compras, despensa] = await Promise.all([getCompras(), getDespensa()]);
+      const [compras, despensa] = await conTiempoLimite(Promise.all([getCompras(), getDespensa()]));
       const nombresEnCasa = new Set(
         despensa.items
           .filter((it) => Number(it.cantidad) > 0)
@@ -71,7 +72,6 @@ export default function COM_01() {
       }
     } catch (e) {
       if (solicitud === solicitudRef.current) {
-        setData(null);
         setError(e);
         setLoading(false);
       }
@@ -96,17 +96,17 @@ export default function COM_01() {
     }, [recargar])
   );
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="COM-01" name={NOMBRE}>
         <K.Loading text="Cargando tu lista…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="COM-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -160,7 +160,7 @@ export default function COM_01() {
   };
 
   return (
-    <Screen id="COM-01" name={NOMBRE}>
+    <Screen id="COM-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <Text style={styles.pageTitle} accessibilityRole="header">Ingredientes faltantes</Text>
       <K.Progress
         label="Ingredientes faltantes"
@@ -219,7 +219,7 @@ function ItemRow({ it, valor, onToggle, disabled, selected }) {
       ]}
     >
       <View style={[styles.checkbox, selected && styles.checkboxDone]}>
-        {selected ? <Icon name="checkmark" size={14} color={colors.white} /> : null}
+        {selected ? <Icon name="checkmark" size={iconSizes.sm} color={colors.white} /> : null}
       </View>
       <View style={styles.itemMain}>
         <Text style={styles.itemName}>
@@ -239,14 +239,14 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.bold,
     color: colors.text,
   },
-  rows: { gap: 0 },
+  rows: { gap: spacing.none },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    minHeight: 56,
+    paddingVertical: spacing.compact,
+    paddingHorizontal: spacing.xs,
+    minHeight: layout.rowComfortMinHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
     backgroundColor: colors.white,
@@ -254,12 +254,12 @@ const styles = StyleSheet.create({
   itemRowSelected: {
     backgroundColor: colors.greenBg,
   },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: interaction.pressedOpacity },
   checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
+    width: layout.checkbox,
+    height: layout.checkbox,
+    borderRadius: radius.sm,
+    borderWidth: borders.medium,
     borderColor: colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
@@ -268,14 +268,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.green,
     borderColor: colors.green,
   },
-  itemMain: { flex: 1, gap: 2 },
+  itemMain: { flex: 1, gap: spacing.xxs },
   itemName: {
-    fontSize: 15,
+    fontSize: typography.sizes.label,
     color: colors.text,
     fontWeight: typography.weights.medium,
   },
   itemValor: {
-    fontSize: 13,
+    fontSize: typography.sizes.small,
     color: colors.sub,
   },
 });

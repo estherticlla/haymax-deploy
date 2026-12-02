@@ -1,5 +1,5 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { colors, spacing, typography, layout } from "../tokens";
+import { colors, iconSizes, spacing, typography, layout } from "../tokens";
 import { SHOW_DEV_TAGS } from "../config";
 import Icon from "./Icon";
 import { focoVisible } from "../lib/a11y";
@@ -22,7 +22,7 @@ export default function AppBar({ title, crumb, onBack, right }) {
             accessibilityState={{ disabled: false }}
             style={(state) => [styles.back, focoVisible(state)]}
           >
-            <Icon name="chevron-back" size={24} color={colors.primary} />
+            <Icon name="chevron-back" size={iconSizes.lg} color={colors.primary} />
           </Pressable>
         ) : null}
         {etiquetas ? (
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   side: { minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   leftSide: { flex: 1 },
   titleWrap: { flex: 1, minWidth: 0 },
-  back: { marginRight: spacing.xs, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  crumb: { fontSize: typography.sizes.caption, color: colors.muted, letterSpacing: 0.7 },
+  back: { marginRight: spacing.xs, minWidth: layout.controlMinSize, minHeight: layout.controlMinSize, alignItems: "center", justifyContent: "center" },
+  crumb: { fontSize: typography.sizes.caption, color: colors.muted, letterSpacing: typography.tracking.subtle },
   title: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.semibold, color: colors.text },
 });

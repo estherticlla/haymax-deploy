@@ -4,13 +4,14 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import Screen from "../components/Screen";
 import * as K from "../components/kit";
-import { colors, radius, spacing, typography, shadows } from "../tokens";
+import { colors, interaction, layout, radius, spacing, typography, shadows } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getMotor } from "../lib/api";
 import { soles } from "../lib/domain";
 import { fechaLarga } from "../lib/fechas";
 import { resolverImagen } from "../lib/imagenes";
 import { leerPreferencias, filtrarRecetasPorPreferencias } from "../lib/preferencias";
+import { focoVisible } from "../lib/a11y";
 
 const NOMBRE = "Planificar: elegir platillo";
 const COMIDAS = [
@@ -43,7 +44,11 @@ export default function PLA_06({ fecha, comida: comidaInicial, planId, yaPlanifi
   const comidaSolicitada = useRef(comida);
   const { data, loading, error, recargar } = useApi(async () => {
     const [motor, preferencias] = await Promise.all([getMotor(comida), leerPreferencias()]);
-    return { ...motor, recetas: filtrarRecetasPorPreferencias(motor.recetas || [], preferencias) };
+    return {
+      ...motor,
+      comidaSolicitada: comida,
+      recetas: filtrarRecetasPorPreferencias(motor.recetas || [], preferencias),
+    };
   });
 
   useEffect(() => {
@@ -52,33 +57,34 @@ export default function PLA_06({ fecha, comida: comidaInicial, planId, yaPlanifi
     recargar();
   }, [comida, recargar]);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PLA-06" name={NOMBRE}>
         <K.Loading text="Buscando platillos…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PLA-06" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
 
-  const recetas = data.recetas || [];
+  const datosComidaActual = data.comidaSolicitada === comida;
+  const recetas = datosComidaActual ? data.recetas || [] : [];
   const fechaTxt = fechaLarga(fecha);
   const comidaBonita = (COMIDAS.find((item) => item.value === comida) || COMIDAS[1]).label;
 
   return (
-    <Screen id="PLA-06" name={NOMBRE}>
+    <Screen id="PLA-06" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.SectionTitle title={`Elige tu ${comidaBonita}`} action={planId ? "Cambiando platillo" : undefined} />
       <K.TextLine text={fechaTxt} />
       {!comidaFija ? (
         <>
           <K.SectionTitle title="¿Para qué comida?" />
-          <K.Chips
+          <K.SegmentedControl
             items={COMIDAS.map((c) => c.label)}
             active={(COMIDAS.find((c) => c.value === comida) || {}).label}
             onPressItem={(label) => setComida(COMIDAS.find((c) => c.label === label).value)}
@@ -88,26 +94,30 @@ export default function PLA_06({ fecha, comida: comidaInicial, planId, yaPlanifi
           />
         </>
       ) : null}
-      <K.TextLine text={`${recetas.length} recetas recomendadas. Todos los platillos son seleccionables; si faltan ingredientes, podrás enviarlos a tu lista de compras.`} />
-
-      {recetas.length === 0 && (
-        <K.EmptyState title="No hay recetas disponibles" sub="Vuelve a intentarlo más tarde." />
-      )}
-
-      {recetas.map((r) => {
-        const est = estadoDe(r);
-        return (
-          <TarjetaPlato
-            key={r.id}
-            plato={r}
-            estado={est}
-            onPress={() => router.push({
-              pathname: "/planificar/[id]",
-              params: { id: String(r.id), fecha, comida, planId, yaPlanificado },
-            })}
-          />
-        );
-      })}
+      {loading ? (
+        <K.Loading text="Buscando platillos…" />
+      ) : datosComidaActual ? (
+        <>
+          <K.TextLine text={`${recetas.length} recetas recomendadas. Todos los platillos son seleccionables; si faltan ingredientes, podrás enviarlos a tu lista de compras.`} />
+          {recetas.length === 0 ? (
+            <K.EmptyState title="No hay recetas disponibles" sub="Vuelve a intentarlo más tarde." />
+          ) : null}
+          {recetas.map((r) => {
+            const est = estadoDe(r);
+            return (
+              <TarjetaPlato
+                key={r.id}
+                plato={r}
+                estado={est}
+                onPress={() => router.push({
+                  pathname: "/planificar/[id]",
+                  params: { id: String(r.id), fecha, comida, planId, yaPlanificado },
+                })}
+              />
+            );
+          })}
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -121,7 +131,7 @@ function TarjetaPlato({ plato, estado, onPress }) {
         ? { bg: colors.amberBg, fg: colors.amber }
         : { bg: colors.redBg, fg: colors.red };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${plato.nombre}. Elegir este platillo`} accessibilityState={{ disabled: false }} style={({ pressed }) => [styles.tarjeta, pressed && { opacity: 0.9 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${plato.nombre}. Elegir este platillo`} accessibilityState={{ disabled: false }} style={(state) => [styles.tarjeta, state.pressed && { opacity: interaction.pressedOpacity }, focoVisible(state)]}>
       <View style={styles.fotoWrap}>
         {fuente ? (
           <Image source={fuente} style={styles.foto} contentFit="cover" transition={150} cachePolicy="memory-disk" />
@@ -161,23 +171,23 @@ const styles = StyleSheet.create({
     ...shadows.card,
     marginBottom: spacing.sm,
   },
-  fotoWrap: { height: 140, backgroundColor: colors.primaryLight },
+  fotoWrap: { height: layout.recipeThumbnailHeight, backgroundColor: colors.primaryLight },
   foto: { width: "100%", height: "100%" },
   fotoPh: { alignItems: "center", justifyContent: "center" },
   fotoPhText: { color: colors.primary, fontSize: typography.sizes.small },
   overlay: {},
   // B/N real: la capa gris desatura la foto (mezcla por saturación).
-  filtroGris: { backgroundColor: "#9E9E9E", mixBlendMode: "saturation" },
+  filtroGris: { backgroundColor: colors.imageMuted, mixBlendMode: "saturation" },
   // Wash rojizo encima de la desaturación (0% de cobertura).
-  filtroRojo: { backgroundColor: "rgba(198,40,40,0.5)" },
+  filtroRojo: { backgroundColor: colors.redOverlay },
   pillPrecio: {
     position: "absolute",
     top: 8,
     right: 8,
-    backgroundColor: "rgba(255,255,255,0.95)",
+    backgroundColor: colors.whiteOverlay,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: spacing.badge,
+    paddingVertical: spacing.xxs,
   },
   pillPrecioText: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.primary },
   pillEstado: {
@@ -185,12 +195,12 @@ const styles = StyleSheet.create({
     bottom: 8,
     left: 8,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.badge,
+    paddingVertical: spacing.xs,
   },
   pillEstadoText: { fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold },
-  cuerpo: { padding: 12, gap: 4 },
-  titulo: { fontSize: 16, fontWeight: typography.weights.bold, color: colors.text },
+  cuerpo: { padding: spacing.compact, gap: spacing.xs },
+  titulo: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text },
   meta: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   metaItem: { fontSize: typography.sizes.small, color: colors.sub },
   cta: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.primary },

@@ -13,23 +13,23 @@ const TONO = { amber: colors.amber };
 export default function SAL_01() {
   const { data, loading, error, recargar } = useApi(getBalance);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="SAL-01" name={NOMBRE}>
         <K.Loading text="Calculando tu balance…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="SAL-01" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
 
   return (
-    <Screen id="SAL-01" name={NOMBRE}>
+    <Screen id="SAL-01" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Stat value={`${data.pct}%`} label="Balance de tu semana" delta={data.delta} />
 
       <K.SectionTitle title="Esta semana cocinaste" />
@@ -56,4 +56,4 @@ export default function SAL_01() {
   );
 }
 
-const styles = StyleSheet.create({ rows: { gap: 0, marginBottom: spacing.xs } });
+const styles = StyleSheet.create({ rows: { gap: spacing.none, marginBottom: spacing.xs } });

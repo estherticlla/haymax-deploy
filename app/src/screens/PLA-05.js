@@ -5,9 +5,11 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, radius, spacing, typography } from "../tokens";
+import { colors, iconSizes, interaction, layout, radius, spacing, typography } from "../tokens";
 import { getPlanesEntre } from "../lib/api";
 import { cuadriculaMes, hoyIso, deIso, MESES_ES } from "../lib/fechas";
+import { focoVisible } from "../lib/a11y";
+import conTiempoLimite from "../lib/conTiempoLimite";
 
 const NOMBRE = "Calendario de planificación";
 const COMIDAS = ["desayuno", "almuerzo", "cena"];
@@ -37,6 +39,7 @@ export default function PLA_05() {
   const [marcas, setMarcas] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const [refresco, setRefresco] = useState(0);
 
   // Recarga del plan cada vez que cambia el mes/año visible (o al volver al
   // foco), para que las marcas "F" reflejen lo guardado en la API.
@@ -47,8 +50,7 @@ export default function PLA_05() {
         if (!vivo) return undefined;
         setCargando(true);
         setError(null);
-        setMarcas({});
-        return getPlanesEntre(vista.desde, vista.hasta);
+        return conTiempoLimite(getPlanesEntre(vista.desde, vista.hasta));
       })
       .then((planes) => {
         if (!vivo) return;
@@ -74,15 +76,17 @@ export default function PLA_05() {
     return () => {
       vivo = false;
     };
-  }, [vista.desde, vista.hasta]);
+  }, [vista.desde, vista.hasta, refresco]);
 
   const moverMes = (d) => {
     const t = new Date(anio, mes0 + d, 1);
     setAnio(t.getFullYear());
     setMes0(t.getMonth());
   };
+  const reintentar = () => setRefresco((actual) => actual + 1);
+  const tieneMarcas = Object.keys(marcas).length > 0;
   return (
-    <Screen id="PLA-05" name={NOMBRE}>
+    <Screen id="PLA-05" name={NOMBRE} statusError={tieneMarcas ? error : null} onRetry={reintentar}>
       <Text style={styles.pageTitle} accessibilityRole="header">Mi planificación</Text>
       <View style={styles.cabecera}>
         <View style={styles.mesFila}>
@@ -102,8 +106,8 @@ export default function PLA_05() {
         ))}
       </View>
 
-      {error ? (
-        <K.ErrorState text={error} onRetry={hoyBtn} />
+      {error && !tieneMarcas ? (
+        <K.ErrorState text={error} onRetry={reintentar} />
       ) : (
         <View style={styles.grilla}>
           {vista.filas.map((fila, fi) => (
@@ -130,10 +134,13 @@ export default function PLA_05() {
                     accessibilityState={{ disabled: deshabilitada }}
                     accessibilityElementsHidden={celda.fuera}
                     importantForAccessibility={celda.fuera ? "no-hide-descendants" : undefined}
-                    style={[
+                    style={(state) => [
                       styles.celda,
                       completo && !pasada && !celda.fuera && styles.celdaCompleta,
                       celda.iso === hoy && styles.celdaHoy,
+                      state.pressed && !deshabilitada && styles.flechaPresionada,
+                      deshabilitada && styles.celdaDeshabilitada,
+                      focoVisible(state),
                     ]}
                   >
                     {!celda.fuera ? (
@@ -142,7 +149,7 @@ export default function PLA_05() {
                       </Text>
                     ) : null}
                     {celda.fuera ? null : completo ? (
-                      <Icon name="✓" size={typography.sizes.subtitle} color={celda.iso === hoy ? colors.white : colors.green} />
+                      <Icon name="✓" size={iconSizes.md} color={celda.iso === hoy ? colors.white : colors.green} />
                     ) : (
                       <View style={styles.puntos}>
                         {marca &&
@@ -172,7 +179,7 @@ export default function PLA_05() {
 function Flecha({ icon, accessibilityLabel, onPress }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: false }} hitSlop={10} style={({ pressed }) => [styles.flecha, pressed && styles.flechaPresionada]}>
-      <Icon name={icon} size={typography.sizes.label} color={colors.primary} />
+      <Icon name={icon} size={iconSizes.md} color={colors.primary} />
     </Pressable>
   );
 }
@@ -191,7 +198,7 @@ const styles = StyleSheet.create({
   mesFila: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   mesTitulo: { flex: 1, textAlign: "center", fontSize: typography.sizes.title, fontWeight: typography.weights.semibold, color: colors.text },
   flecha: { width: spacing.xl, alignItems: "center", justifyContent: "center" },
-  flechaPresionada: { opacity: 0.5 },
+  flechaPresionada: { opacity: interaction.pressedOpacity },
   semanaRow: { flexDirection: "row", marginBottom: spacing.xs },
   semanaDia: { flex: 1, textAlign: "center", fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold, color: colors.muted },
 
@@ -207,11 +214,12 @@ const styles = StyleSheet.create({
   },
   celdaCompleta: { backgroundColor: colors.greenBg },
   celdaHoy: { backgroundColor: colors.primary },
+  celdaDeshabilitada: { opacity: interaction.disabledOpacity },
   num: { fontSize: typography.sizes.label, fontWeight: typography.weights.semibold, color: colors.text },
   numFuera: { color: colors.muted },
   numPasada: { color: colors.muted },
   numHoy: { color: colors.white },
-  puntos: { flexDirection: "row", gap: 2 },
-  punto: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.primary },
+  puntos: { flexDirection: "row", gap: spacing.xxs },
+  punto: { width: layout.calendarDot, height: layout.calendarDot, borderRadius: radius.pill, backgroundColor: colors.primary },
   pie: { gap: spacing.md, marginTop: spacing.sm },
 });

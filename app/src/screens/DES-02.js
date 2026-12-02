@@ -4,7 +4,7 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography } from "../tokens";
+import { colors, radius, spacing, typography } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getDespensa, actualizarInsumo, eliminarInsumo } from "../lib/api";
 import { anunciar } from "../lib/a11y";
@@ -36,17 +36,17 @@ export default function DES_02({ insumo }) {
   const [confirmando, setConfirmando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="DES-02" name={NOMBRE}>
         <K.Loading text="Cargando insumo…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="DES-02" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -56,7 +56,7 @@ export default function DES_02({ insumo }) {
   const item = data.items.find((p) => String(p.id) === String(insumo)) || data.items[0];
   if (!item) {
     return (
-      <Screen id="DES-02" name={NOMBRE}>
+      <Screen id="DES-02" name={NOMBRE} statusError={error} onRetry={recargar}>
         <K.EmptyState
           title="Insumo no encontrado"
           sub="Vuelve a la despensa y elige otro."
@@ -116,7 +116,7 @@ export default function DES_02({ insumo }) {
   };
 
   return (
-    <Screen id="DES-02" name={NOMBRE}>
+    <Screen id="DES-02" name={NOMBRE} statusError={error} onRetry={recargar}>
       <View style={styles.resumen}>
         <Text style={styles.resumenNombre}>{item.nombre}</Text>
         <Text style={styles.resumenDetalle}>
@@ -210,10 +210,10 @@ const styles = StyleSheet.create({
   rows: { gap: spacing.sm },
   resumen: {
     backgroundColor: colors.primaryLight,
-    borderRadius: 14,
+    borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.sm,
-    gap: 4,
+    gap: spacing.xs,
   },
   resumenNombre: {
     fontSize: typography.sizes.subtitle,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   },
   confirmBox: {
     backgroundColor: colors.redBg,
-    borderRadius: 14,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
     marginTop: spacing.xs,

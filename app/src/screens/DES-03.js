@@ -3,7 +3,7 @@ import Screen from "../components/Screen";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography, shadows, radius } from "../tokens";
+import { colors, iconSizes, interaction, layout, spacing, typography, shadows, radius } from "../tokens";
 import { focoVisible } from "../lib/a11y";
 
 const OPCIONES = [
@@ -49,13 +49,13 @@ export default function DES_03() {
           ]}
         >
           <View style={styles.iconBox}>
-            <Icon name={op.icon} size={26} color={colors.primary} />
+            <Icon name={op.icon} size={iconSizes.lg} color={colors.primary} />
           </View>
           <View style={styles.textBox}>
             <Text style={styles.title}>{op.title}</Text>
             <Text style={styles.sub}>{op.sub}</Text>
           </View>
-          <Icon name="chevron-forward" size={20} color={colors.muted} />
+          <Icon name="chevron-forward" size={iconSizes.md} color={colors.muted} />
         </Pressable>
       ))}
 
@@ -78,16 +78,16 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     ...shadows.card,
   },
-  pressed: { opacity: 0.85 },
+  pressed: { opacity: interaction.pressedOpacity },
   iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: layout.iconContainerLg,
+    height: layout.iconContainerLg,
+    borderRadius: radius.lg,
     backgroundColor: colors.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
-  textBox: { flex: 1, gap: 2 },
+  textBox: { flex: 1, gap: spacing.xxs },
   title: {
     fontSize: typography.sizes.label,
     fontWeight: typography.weights.bold,
@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   sub: {
     fontSize: typography.sizes.body,
     color: colors.sub,
-    lineHeight: 18,
+    lineHeight: typography.lineHeights.tight,
   },
 });

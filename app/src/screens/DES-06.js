@@ -7,6 +7,7 @@ import { go } from "../lib/nav";
 import { anunciar, MIN_TARGET } from "../lib/a11y";
 import { colors, spacing, typography } from "../tokens";
 import { buscarInsumos, confirmarAltaManual } from "../lib/api";
+import conTiempoLimite from "../lib/conTiempoLimite";
 
 const UNIDADES = ["atado", "pieza", "taza", "kg", "g", "l", "ml", "lata", "paquete", "docena", "Otra"];
 
@@ -76,7 +77,7 @@ export default function DES_06() {
       setBuscando(true);
       setErrorBusqueda("");
       try {
-        const resultados = await buscarInsumos(query);
+        const resultados = await conTiempoLimite(buscarInsumos(query));
         if (vigente) setSugerencias((resultados || []).filter((item) => nombreCatalogo(item)).slice(0, 6));
       } catch (e) {
         if (vigente) {

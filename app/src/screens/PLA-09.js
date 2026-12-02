@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { router } from "expo-router";
@@ -6,12 +6,13 @@ import Screen from "../components/Screen";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import * as K from "../components/kit";
-import { colors, layout, radius, spacing, typography, shadows } from "../tokens";
+import { borders, colors, iconSizes, interaction, layout, radius, spacing, typography, shadows } from "../tokens";
 import { anunciar, focoVisible } from "../lib/a11y";
 import { getPlanSemanaDe, eliminarPlan, getMotor, actualizarPlan, planificarPlato } from "../lib/api";
-import { ingredienteAlcanza, soles } from "../lib/domain";
+import { resumenIngredientes, soles } from "../lib/domain";
 import { resolverImagen } from "../lib/imagenes";
 import { leerPreferencias, filtrarRecetasPorPreferencias } from "../lib/preferencias";
+import conTiempoLimite from "../lib/conTiempoLimite";
 import {
   DIAS_CORTOS,
   hoyIso,
@@ -51,7 +52,10 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
   const lunesBase = lunesDeIso(ancla);
   const [sel, setSel] = useState(ancla);
   const [comidaActiva, setComidaActiva] = useState(() => comidaSeleccionable(comidaInicial));
-  const [ocupado, setOcupado] = useState(false);
+  const [planificandoId, setPlanificandoId] = useState(null);
+  const [eliminandoPlanId, setEliminandoPlanId] = useState(null);
+  const operacionActiva = useRef(false);
+  const ocupado = planificandoId !== null || eliminandoPlanId !== null;
   const [aviso, setAviso] = useState("");
 
   const [datos, setDatos] = useState(null);
@@ -70,7 +74,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
       setCargandoRecetas(true);
       setErrorRecetas("");
       try {
-        const [motor, preferencias] = await Promise.all([getMotor(comidaActiva), leerPreferencias()]);
+        const [motor, preferencias] = await conTiempoLimite(Promise.all([getMotor(comidaActiva), leerPreferencias()]));
         if (!activo) return;
         setRecetas(filtrarRecetasPorPreferencias(motor.recetas || [], preferencias));
       } catch (e) {
@@ -94,7 +98,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
         if (!vivo) return undefined;
         setCargando(true);
         setError(null);
-        return getPlanSemanaDe(lunes);
+        return conTiempoLimite(getPlanSemanaDe(lunes));
       })
       .then((d) => {
         if (!vivo) return;
@@ -127,7 +131,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
   if (error && !datos) {
     return (
       <Screen id="PLA-09" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error} onRetry={recargar} />
       </Screen>
     );
   }
@@ -144,8 +148,9 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
     ? recetas
     : recetas.filter((receta) => String(receta.id) !== String(recetaSeleccionadaId));
   const quitar = async (id) => {
-    if (ocupado) return;
-    setOcupado(true);
+    if (operacionActiva.current) return;
+    operacionActiva.current = true;
+    setEliminandoPlanId(String(id));
     try {
       await eliminarPlan(id);
       setAviso("");
@@ -153,14 +158,16 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
     } catch (e) {
       setAviso((e && e.message) || "No se pudo quitar el plato.");
     } finally {
-      setOcupado(false);
+      operacionActiva.current = false;
+      setEliminandoPlanId(null);
     }
   };
 
   const seleccionarReceta = async (receta) => {
-    if (ocupado) return;
+    if (operacionActiva.current) return;
     const yaPlanificado = !!filaSeleccionada;
-    setOcupado(true);
+    operacionActiva.current = true;
+    setPlanificandoId(String(receta.id));
     setAviso("");
     try {
       if (filaSeleccionada) {
@@ -183,7 +190,8 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
     } catch (e) {
       setAviso((e && e.message) || (yaPlanificado ? "No se pudo cambiar el platillo." : "No se pudo planificar el platillo."));
     } finally {
-      setOcupado(false);
+      operacionActiva.current = false;
+      setPlanificandoId(null);
     }
   };
 
@@ -193,7 +201,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
   };
 
   return (
-    <Screen id="PLA-09" name={NOMBRE}>
+    <Screen id="PLA-09" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Header
         title="Plan de la semana"
         sub={`${etiquetaSemana(lunes, finSemana)} · Semana ${semanaNumero(lunes)}`}
@@ -216,7 +224,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${d.corto} ${d.num}, ${fechaAccesible(d.iso)}${d.esHoy ? ", hoy (HOY)" : ""}`}
                 accessibilityState={{ selected: activo, disabled: false }}
-                style={[styles.diaChip, activo && styles.diaChipSel]}
+                style={(state) => [styles.diaChip, activo && styles.diaChipSel, state.pressed && styles.pressOn, focoVisible(state)]}
               >
                 {d.esHoy && <Text style={[styles.diaChipHoyTag, activo && styles.diaChipHoyTagSelected]}>HOY</Text>}
                 <Text style={[styles.diaChipDow, activo && styles.diaChipTextoOn]}>{d.corto}</Text>
@@ -230,7 +238,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
 
       <View style={styles.comidas}>
         <Text style={styles.selLabel}>ELIGE UNA COMIDA</Text>
-        <K.Chips
+        <K.SegmentedControl
           items={COMIDAS.map((opcion) => opcion.label)}
           active={comidaSeleccionada.label}
           onPressItem={(label) => {
@@ -248,7 +256,13 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
 
       {filaSeleccionada && filaSeleccionada.receta ? (
         <View style={styles.tarjeta}>
-          <BloquePlanificado fila={filaSeleccionada} pantry={datos.pantry} ocupado={ocupado} quitar={quitar} />
+          <BloquePlanificado
+            fila={filaSeleccionada}
+            pantry={datos.pantry}
+            ocupado={ocupado}
+            eliminando={eliminandoPlanId != null && String(eliminandoPlanId) === String(filaSeleccionada.id)}
+            quitar={quitar}
+          />
         </View>
       ) : null}
 
@@ -272,6 +286,7 @@ export default function PLA_09({ fecha, comida: comidaInicial }) {
             precio={receta.precio}
             yaPlanificado={!!filaSeleccionada}
             ocupado={ocupado}
+            cargando={String(planificandoId) === String(receta.id)}
             onElegir={() => seleccionarReceta(receta)}
             onVerDetalle={() => router.push({
               pathname: "/planificar/[id]",
@@ -305,15 +320,11 @@ function etiquetaSemana(desde, hasta) {
 
 // Tarjeta de una comida ya planeada: foto con píldoras de precio e insumos,
 // título, porciones, nota de faltantes y acciones (cambiar / quitar).
-function BloquePlanificado({ fila, pantry, ocupado, quitar }) {
+function BloquePlanificado({ fila, pantry, ocupado, eliminando, quitar }) {
   const r = fila.receta;
-  const v = ingredienteAlcanza(r, pantry, fila.porciones);
-  const detalle =
-    r.ingredientes_detalle && r.ingredientes_detalle.length
-      ? r.ingredientes_detalle
-      : (r.ingredientes || []).map((t) => ({ nombre: t }));
-  const total = detalle.length;
-  const listos = Math.max(0, total - v.faltantes.length);
+  const resumen = resumenIngredientes(r, pantry, fila.porciones);
+  const total = resumen.total;
+  const listos = resumen.disponibles;
   const fuente = resolverImagen(imagenDe(r));
 
   return (
@@ -333,7 +344,7 @@ function BloquePlanificado({ fila, pantry, ocupado, quitar }) {
             <ExpoImage source={fuente} style={styles.foto} contentFit="cover" transition={150} cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.foto, styles.fotoPh]}>
-              <Icon name="restaurant-outline" size={38} color={colors.primary} />
+              <Icon name="restaurant-outline" size={iconSizes.hero} color={colors.primary} />
             </View>
           )}
           {r.precio ? (
@@ -346,23 +357,23 @@ function BloquePlanificado({ fila, pantry, ocupado, quitar }) {
             <Text style={styles.seleccionadoText}>Seleccionado</Text>
           </View>
           <View style={styles.pillEstado}>
-            <Icon name={listos > 0 ? "checkmark" : "alert-circle-outline"} size={12} color={listos > 0 ? colors.green : colors.amber} />
+            <Icon name={listos > 0 ? "checkmark" : "alert-circle-outline"} size={iconSizes.xs} color={listos > 0 ? colors.green : colors.amber} />
             <Text style={[styles.pillEstadoText, listos === 0 && { color: colors.amber }]}>
-              {listos === 0 ? "Ningún insumo en casa" : listos === total ? "Todos los insumos disponibles" : `${listos} de ${total} insumos listos`}
+              {total === 0 ? "Sin ingredientes requeridos" : listos === 0 ? "Ningún ingrediente disponible" : listos === total ? "Todos los ingredientes disponibles" : `${listos} de ${total} ingredientes disponibles`}
             </Text>
           </View>
         </View>
 
         <Text style={styles.titulo}>{r.nombre}</Text>
         <View style={styles.metaFila}>
-          <Icon name="restaurant-outline" size={13} color={colors.muted} />
+          <Icon name="restaurant-outline" size={iconSizes.xs} color={colors.muted} />
           <Text style={styles.meta}>{`${fila.porciones} porciones`}</Text>
         </View>
-        {v.faltantes.length > 0 ? (
+        {resumen.faltantes.length > 0 ? (
           <View style={styles.metaFila}>
-            <Icon name="alert-circle-outline" size={13} color={colors.amber} />
+            <Icon name="alert-circle-outline" size={iconSizes.xs} color={colors.amber} />
             <Text style={[styles.meta, styles.metaFalta]}>
-              {`Falta: ${v.faltantes.slice(0, 3).join(", ")}${v.faltantes.length > 3 ? "…" : ""}`}
+              {`Falta: ${resumen.faltantes.slice(0, 3).join(", ")}${resumen.faltantes.length > 3 ? "…" : ""}`}
             </Text>
           </View>
         ) : null}
@@ -374,10 +385,9 @@ function BloquePlanificado({ fila, pantry, ocupado, quitar }) {
         iconColor={colors.red}
         iconPosition="right"
         variant="outline"
-        rounded
         full
-        disabled={ocupado}
-        loading={ocupado}
+        disabled={ocupado && !eliminando}
+        loading={eliminando}
         onPress={() => quitar(fila.id)}
         accessibilityLabel={`Eliminar ${r.nombre} de la planificación`}
       />
@@ -385,7 +395,7 @@ function BloquePlanificado({ fila, pantry, ocupado, quitar }) {
   );
 }
 
-function TarjetaReceta({ imagen, titulo, tiempo, porciones, cobertura, disponible, precio, yaPlanificado, ocupado, onElegir, onVerDetalle }) {
+function TarjetaReceta({ imagen, titulo, tiempo, porciones, cobertura, disponible, precio, yaPlanificado, ocupado, cargando, onElegir, onVerDetalle }) {
   const fuente = resolverImagen(imagen);
   const todosListos = disponible || Number(cobertura) >= 100;
   const estado = todosListos
@@ -409,23 +419,23 @@ function TarjetaReceta({ imagen, titulo, tiempo, porciones, cobertura, disponibl
             <ExpoImage source={fuente} style={styles.recetaImagen} contentFit="cover" transition={150} cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.recetaImagen, styles.fotoPh]}>
-              <Icon name="restaurant-outline" size={38} color={colors.primary} />
+              <Icon name="restaurant-outline" size={iconSizes.hero} color={colors.primary} />
             </View>
           )}
           <View style={styles.pillPrecio}>
             <Text style={styles.pillPrecioText}>{`${soles(precio)} total`}</Text>
           </View>
           <View style={[styles.pillEstado, { backgroundColor: todosListos ? colors.greenBg : colors.amberBg }]}>
-            <Icon name={todosListos ? "checkmark" : "alert-circle-outline"} size={12} color={todosListos ? colors.green : colors.amber} />
+            <Icon name={todosListos ? "checkmark" : "alert-circle-outline"} size={iconSizes.xs} color={todosListos ? colors.green : colors.amber} />
             <Text style={[styles.pillEstadoText, { color: todosListos ? colors.green : colors.amber }]}>{estado}</Text>
           </View>
         </View>
         <View style={styles.recetaCuerpo}>
           <Text style={styles.titulo}>{titulo}</Text>
           <View style={styles.metaFila}>
-            <Icon name="time-outline" size={13} color={colors.muted} />
+            <Icon name="time-outline" size={iconSizes.xs} color={colors.muted} />
             <Text style={styles.meta}>{`${tiempo} min`}</Text>
-            <Icon name="restaurant-outline" size={13} color={colors.muted} />
+            <Icon name="restaurant-outline" size={iconSizes.xs} color={colors.muted} />
             <Text style={styles.meta}>{`${porciones} porciones`}</Text>
           </View>
         </View>
@@ -435,10 +445,9 @@ function TarjetaReceta({ imagen, titulo, tiempo, porciones, cobertura, disponibl
           label={yaPlanificado ? "Cambiar a este platillo" : "Planificar este platillo"}
           iconName={yaPlanificado ? "swap-horizontal" : "calendar-outline"}
           variant="outline"
-          rounded
           full
-          disabled={ocupado}
-          loading={ocupado}
+          disabled={ocupado && !cargando}
+          loading={cargando}
           onPress={onElegir}
           accessibilityLabel={`${yaPlanificado ? "Cambiar a" : "Planificar"} ${titulo}`}
           accessibilityHint={yaPlanificado ? "Reemplaza el plato seleccionado sin salir de esta pantalla" : "Agrega este plato al plan"}
@@ -457,15 +466,15 @@ function Flecha({ icon, accessibilityLabel, onPress, disabled }) {
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       hitSlop={10}
-      style={({ pressed }) => [pressed && { opacity: 0.5 }, disabled && { opacity: 0.35 }]}
+      style={({ pressed }) => [pressed && { opacity: interaction.pressedOpacity }, disabled && { opacity: interaction.disabledOpacity }]}
     >
-      <Icon name={icon} size={18} color={colors.primary} />
+      <Icon name={icon} size={iconSizes.md} color={colors.primary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pressOn: { opacity: 0.85 },
+  pressOn: { opacity: interaction.pressedOpacity },
 
   selRow: {
     flexDirection: "row",
@@ -473,25 +482,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginTop: spacing.sm,
-    marginBottom: 6,
-    paddingHorizontal: 2,
+    marginBottom: spacing.headerIconGap,
+    paddingHorizontal: spacing.xxs,
   },
-  selLabel: { fontSize: 11, letterSpacing: 1, fontWeight: typography.weights.semibold, color: colors.muted },
+  selLabel: { fontSize: typography.sizes.caption, letterSpacing: typography.tracking.wide, fontWeight: typography.weights.semibold, color: colors.muted },
   diasFila: { flexDirection: "row", alignItems: "center" },
-  diasScroll: { flexGrow: 1, gap: 6, paddingHorizontal: 4 },
+  diasScroll: { flexGrow: 1, gap: spacing.headerIconGap, paddingHorizontal: spacing.xs },
   diaChip: {
-    width: 46,
-    height: 54,
+    width: layout.controlMinSize,
+    minHeight: layout.controlMinSize,
     borderRadius: radius.md,
     backgroundColor: colors.white,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     borderColor: colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
-    gap: 1,
+    gap: spacing.micro,
   },
-  diaChipSel: { backgroundColor: colors.primary, borderColor: colors.primary, borderWidth: 2 },
-  diaChipHoyTag: { fontSize: 8, fontWeight: typography.weights.bold, color: colors.primary, letterSpacing: 1 },
+  diaChipSel: { backgroundColor: colors.primary, borderColor: colors.primary, borderWidth: borders.medium },
+  diaChipHoyTag: { fontSize: typography.sizes.caption, fontWeight: typography.weights.bold, color: colors.primary, letterSpacing: typography.tracking.wide },
   diaChipHoyTagSelected: { color: colors.white },
   diaChipDow: { fontSize: typography.sizes.caption, color: colors.sub },
   diaChipNum: { fontSize: typography.sizes.body, fontWeight: typography.weights.bold, color: colors.text },
@@ -515,20 +524,20 @@ const styles = StyleSheet.create({
   recetaImagenWrap: { height: layout.emptyStateMinHeight, backgroundColor: colors.primaryLight },
   recetaImagen: { width: "100%", height: "100%" },
   recetaCuerpo: { padding: spacing.sm, gap: spacing.xs },
-  recetaAccionCuerpo: { paddingTop: 0 },
-  bloque: { gap: 6 },
+  recetaAccionCuerpo: { paddingTop: spacing.none },
+  bloque: { gap: spacing.headerIconGap },
   planDetalleTappable: { gap: spacing.xs },
-  fotoWrap: { height: 150, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.primaryLight },
+  fotoWrap: { height: layout.recipePhotoHeight, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.primaryLight },
   foto: { width: "100%", height: "100%" },
   fotoPh: { alignItems: "center", justifyContent: "center" },
   pillPrecio: {
     position: "absolute",
-    top: 8,
-    right: 8,
-    backgroundColor: "rgba(255,255,255,0.95)",
+    top: spacing.sm,
+    right: spacing.sm,
+    backgroundColor: colors.whiteOverlay,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: spacing.badge,
+    paddingVertical: spacing.xxs,
   },
   pillPrecioText: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.primary },
   seleccionadoBadge: {
@@ -546,20 +555,20 @@ const styles = StyleSheet.create({
   seleccionadoText: { fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold, color: colors.green },
   pillEstado: {
     position: "absolute",
-    bottom: 8,
-    left: 8,
+    bottom: spacing.sm,
+    left: spacing.sm,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.greenBg,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.badge,
+    paddingVertical: spacing.xs,
   },
   pillEstadoText: { fontSize: typography.sizes.caption, color: colors.green, fontWeight: typography.weights.semibold },
 
-  titulo: { fontSize: 17, fontWeight: typography.weights.bold, color: colors.text, lineHeight: 22 },
-  metaFila: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 2 },
+  titulo: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text, lineHeight: typography.lineHeights.relaxed },
+  metaFila: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xxs },
   meta: { flex: 1, fontSize: typography.sizes.small, color: colors.sub },
   metaFalta: { color: colors.amber },
 

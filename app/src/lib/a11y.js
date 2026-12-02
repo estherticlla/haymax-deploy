@@ -1,5 +1,5 @@
 import { AccessibilityInfo } from "react-native";
-import { colors, layout } from "../tokens";
+import { borders, colors, layout } from "../tokens";
 
 // Utilidades de accesibilidad (WCAG 2.2) compartidas por todo el kit de UI.
 
@@ -21,7 +21,7 @@ export function anunciar(mensaje) {
 export function focoVisible(state) {
   if (!state || !state.focused) return null;
   return {
-    outlineWidth: 3,
+    outlineWidth: borders.focus,
     outlineColor: colors.primaryDark,
     outlineStyle: "solid",
     outlineOffset: 2,

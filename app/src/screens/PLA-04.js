@@ -17,17 +17,17 @@ export default function PLA_04({ receta, plan: planPrevio, porciones, fecha, com
   const [guardo, setGuardo] = useState(false);
   const [aviso, setAviso] = useState("");
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <Screen id="PLA-04" name={NOMBRE}>
         <K.Loading text="Revisando tu plan…" />
       </Screen>
     );
   }
-  if (error) {
+  if (error && !data) {
     return (
       <Screen id="PLA-04" name={NOMBRE}>
-        <K.ErrorState onRetry={recargar} />
+        <K.ErrorState text={error.message || String(error)} onRetry={recargar} />
       </Screen>
     );
   }
@@ -57,7 +57,7 @@ export default function PLA_04({ receta, plan: planPrevio, porciones, fecha, com
   };
 
   return (
-    <Screen id="PLA-04" name={NOMBRE}>
+    <Screen id="PLA-04" name={NOMBRE} statusError={error} onRetry={recargar}>
       <K.Banner
         title={`Ya tienes ${r.nombre} reservado para el ${cuando}`}
         sub="Elige qué hacer con el plato nuevo"

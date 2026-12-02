@@ -8,7 +8,7 @@ import Icon from "../components/Icon";
 import RegionSelect from "../components/RegionSelect";
 import * as K from "../components/kit";
 import { go } from "../lib/nav";
-import { colors, spacing, typography, radius } from "../tokens";
+import { borders, colors, iconSizes, interaction, layout, spacing, typography, radius } from "../tokens";
 import useApi from "../hooks/useApi";
 import { getPerfil, actualizarPerfil } from "../lib/api";
 import { anunciar, focoVisible } from "../lib/a11y";
@@ -33,14 +33,14 @@ export default function ACC_04() {
   const { data: perfil, loading, error: errorCarga, recargar } = useApi(getPerfil);
   return (
     <Screen id="ACC-04" name={NOMBRE}>
-      {loading ? <K.Loading text="Cargando tu perfil…" /> : null}
+      {loading && !perfil ? <K.Loading text="Cargando tu perfil…" /> : null}
       {errorCarga ? (
         <View style={styles.rows}>
-          <K.Note text="No se pudo cargar el perfil de tu cuenta." alerta />
+          <K.Note text={(errorCarga && (errorCarga.message || String(errorCarga))) || "No se pudo cargar el perfil de tu cuenta."} alerta />
           <Button label="Reintentar" variant="outline" full onPress={recargar} />
         </View>
       ) : null}
-      {!loading && !errorCarga && perfil ? (
+      {perfil ? (
         <PerfilForm key={perfil.id ?? perfil.email} perfil={perfil} />
       ) : null}
     </Screen>
@@ -133,7 +133,7 @@ function PerfilForm({ perfil }) {
           accessibilityRole="button"
           accessibilityLabel="Cambiar foto de perfil"
           accessibilityHint="Abre opciones para tomar foto, elegir de galería o quitar la foto"
-          style={(state) => [styles.avatarPressable, state.pressed && { opacity: 0.85 }, focoVisible(state)]}
+          style={(state) => [styles.avatarPressable, state.pressed && { opacity: interaction.pressedOpacity }, focoVisible(state)]}
         >
           <View style={styles.avatar}>
             {fotoUri ? (
@@ -143,7 +143,7 @@ function PerfilForm({ perfil }) {
             )}
           </View>
           <View style={styles.cameraBadge}>
-            <Icon name="camera" size={12} color={colors.white} />
+            <Icon name="camera" size={iconSizes.xs} color={colors.white} />
           </View>
         </Pressable>
         <Text style={styles.avatarHint}>{perfil.email}</Text>
@@ -164,7 +164,7 @@ function PerfilForm({ perfil }) {
         <View>
           <Text style={styles.fieldLabel}>Correo electrónico</Text>
           <View style={styles.readonlyBox}>
-            <Icon name="mail-outline" size={16} color={colors.muted} />
+            <Icon name="mail-outline" size={iconSizes.sm} color={colors.muted} />
             <Text style={styles.readonlyText}>{perfil.email || "Sin correo"}</Text>
           </View>
         </View>
@@ -189,40 +189,40 @@ function PerfilForm({ perfil }) {
             {Platform.OS !== "web" ? (
               <Pressable
                 onPress={() => pickImage("camera")}
-                style={(state) => [styles.sheetItem, state.pressed && { opacity: 0.6 }]}
+                style={(state) => [styles.sheetItem, state.pressed && { opacity: interaction.pressedOpacity }]}
                 accessibilityRole="button"
                 accessibilityLabel="Tomar foto con la cámara"
                 accessibilityState={{ disabled: false }}
               >
-                <Icon name="camera-outline" size={22} color={colors.primary} />
+                <Icon name="camera-outline" size={iconSizes.md} color={colors.primary} />
                 <Text style={styles.sheetItemText}>Tomar foto</Text>
               </Pressable>
             ) : null}
             <Pressable
               onPress={() => pickImage("gallery")}
-              style={(state) => [styles.sheetItem, state.pressed && { opacity: 0.6 }]}
+              style={(state) => [styles.sheetItem, state.pressed && { opacity: interaction.pressedOpacity }]}
               accessibilityRole="button"
               accessibilityLabel="Elegir foto de la galería"
               accessibilityState={{ disabled: false }}
             >
-              <Icon name="images-outline" size={22} color={colors.primary} />
+              <Icon name="images-outline" size={iconSizes.md} color={colors.primary} />
               <Text style={styles.sheetItemText}>Elegir de galería</Text>
             </Pressable>
             {fotoUri ? (
               <Pressable
                 onPress={removePhoto}
-                style={(state) => [styles.sheetItem, state.pressed && { opacity: 0.6 }]}
+                style={(state) => [styles.sheetItem, state.pressed && { opacity: interaction.pressedOpacity }]}
                 accessibilityRole="button"
                 accessibilityLabel="Quitar foto"
                 accessibilityState={{ disabled: false }}
               >
-                <Icon name="trash-outline" size={22} color={colors.red} />
+                <Icon name="trash-outline" size={iconSizes.md} color={colors.red} />
                 <Text style={[styles.sheetItemText, { color: colors.red }]}>Quitar foto</Text>
               </Pressable>
             ) : null}
             <Pressable
               onPress={closePhotoMenu}
-              style={(state) => [styles.sheetCancel, state.pressed && { opacity: 0.6 }]}
+              style={(state) => [styles.sheetCancel, state.pressed && { opacity: interaction.pressedOpacity }]}
               accessibilityRole="button"
               accessibilityLabel="Cancelar"
               accessibilityState={{ disabled: false }}
@@ -242,58 +242,58 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.body,
     fontWeight: typography.weights.semibold,
     color: colors.text,
-    marginBottom: 6,
+    marginBottom: spacing.headerIconGap,
   },
   readonlyBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.field,
-    borderWidth: 1,
+    borderWidth: borders.thin,
     borderColor: colors.borderStrong,
     borderRadius: radius.md,
-    paddingHorizontal: 14,
-    minHeight: 46,
+    paddingHorizontal: spacing.field,
+    minHeight: layout.controlMinSize,
   },
   readonlyText: { fontSize: typography.sizes.body, color: colors.sub },
-  avatarBox: { alignItems: "center", paddingVertical: spacing.md, gap: 4 },
+  avatarBox: { alignItems: "center", paddingVertical: spacing.md, gap: spacing.xs },
   avatarPressable: { position: "relative" },
   avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: layout.avatarLg,
+    height: layout.avatarLg,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    borderWidth: 3,
+    borderWidth: borders.medium,
     borderColor: colors.white,
   },
   avatarImg: { width: "100%", height: "100%" },
-  avatarText: { fontSize: 34, fontWeight: typography.weights.bold, color: colors.white },
+  avatarText: { fontSize: typography.sizes.hero, fontWeight: typography.weights.bold, color: colors.white },
   cameraBadge: {
     position: "absolute",
     right: 0,
     bottom: 0,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: layout.cameraBadge,
+    height: layout.cameraBadge,
+    borderRadius: radius.pill,
     backgroundColor: colors.primaryDark,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
+    borderWidth: borders.medium,
     borderColor: colors.white,
   },
-  avatarHint: { fontSize: typography.sizes.body, color: colors.sub, marginTop: 6 },
+  avatarHint: { fontSize: typography.sizes.body, color: colors.sub, marginTop: spacing.headerIconGap },
   avatarSubHint: { fontSize: typography.sizes.small, color: colors.muted },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.white,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     padding: spacing.md,
     paddingBottom: spacing.lg,
-    gap: 4,
+    gap: spacing.xs,
   },
   sheetTitle: {
     fontSize: typography.sizes.subtitle,
@@ -305,15 +305,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    paddingVertical: 14,
+    paddingVertical: spacing.field,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
-    minHeight: 52,
+    minHeight: layout.controlMinSize,
   },
   sheetItemText: { fontSize: typography.sizes.label, color: colors.text },
   sheetCancel: {
     alignItems: "center",
-    paddingVertical: 14,
+    paddingVertical: spacing.field,
     marginTop: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,

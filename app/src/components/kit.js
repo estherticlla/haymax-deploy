@@ -1,8 +1,8 @@
 
 import { useState } from "react";
-import { View, Text, Pressable, StyleSheet, TextInput } from "react-native";
+import { View, Text, Pressable, StyleSheet, TextInput, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
-import { colors, radius, spacing, typography, shadows, layout } from "../tokens";
+import { colors, iconSizes, interaction, radius, spacing, typography, shadows, layout, borders } from "../tokens";
 import Icon, { resolveIconName, isEmoji } from "./Icon";
 import { resolverImagen } from "../lib/imagenes";
 import { go } from "../lib/nav";
@@ -13,15 +13,16 @@ import { focoVisible, etiqueta, MIN_TARGET } from "../lib/a11y";
 
 // Contenedor pulsable accesible: rol, etiqueta combinada, estado y foco visible
 // (4.1.2 Nombre, función, valor · 2.4.7 Foco visible · 2.5.3 Etiqueta en el nombre).
-function Tappable({ onPress, label, role = "button", state, hint, children }) {
+function Tappable({ onPress, label, role = "button", state, hint, disabled = false, children }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={state || { disabled: !onPress }}
-      style={(s) => [styles.touchTarget, s.pressed && styles.pressed, focoVisible(s)]}
+      accessibilityState={state || { disabled: disabled || !onPress }}
+      style={(s) => [styles.touchTarget, s.pressed && styles.pressed, disabled && styles.disabled, focoVisible(s)]}
     >
       {children}
     </Pressable>
@@ -58,7 +59,7 @@ export function Header({ iniciales = "R", title, sub, subIcon, alertas, showTop 
               accessibilityState={{ disabled: false }}
               style={(s) => [styles.headerBtn, s.pressed && styles.pressed, focoVisible(s)]}
             >
-              <Icon name="notifications-outline" size={22} color={colors.primaryDark} />
+              <Icon name="notifications-outline" size={iconSizes.md} color={colors.primaryDark} />
               {alertas > 0 ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{alertas}</Text>
@@ -72,7 +73,7 @@ export function Header({ iniciales = "R", title, sub, subIcon, alertas, showTop 
       <Text style={styles.headerTitle} accessibilityRole="header">{title}</Text>
       {sub ? (
         <View style={styles.headerSubRow}>
-          {subIcon ? <Icon name={subIcon} size={typography.sizes.headerSub} color={colors.primaryDark} style={styles.headerSubIcon} /> : null}
+          {subIcon ? <Icon name={subIcon} size={iconSizes.sm} color={colors.primaryDark} style={styles.headerSubIcon} /> : null}
           <Text style={styles.headerSub}>{sub}</Text>
         </View>
       ) : null}
@@ -90,7 +91,7 @@ export function HelpButton() {
       accessibilityState={{ disabled: false }}
       style={(s) => [styles.headerBtn, s.pressed && styles.pressed, focoVisible(s)]}
     >
-      <Icon name="help-circle-outline" size={22} color={colors.primaryDark} />
+      <Icon name="help-circle-outline" size={iconSizes.md} color={colors.primaryDark} />
     </Pressable>
   );
 }
@@ -107,7 +108,7 @@ export function SectionTitle({ title, action, onPress }) {
           accessibilityRole="button"
           accessibilityLabel={etiqueta(action, title)}
           accessibilityState={{ disabled: !onPress }}
-          style={(s) => [styles.secActionBtn, focoVisible(s)]}
+          style={(s) => [styles.secActionBtn, s.pressed && styles.pressed, !onPress && styles.disabled, focoVisible(s)]}
         >
           <Text style={styles.secAction}>{action}</Text>
         </Pressable>
@@ -116,9 +117,14 @@ export function SectionTitle({ title, action, onPress }) {
   );
 }
 
-export function TextLine({ text, color, bold }) {
+export function TextLine({ text, color, bold, size = "body" }) {
+  const lineHeight = size === "title"
+    ? typography.lineHeights.title
+    : size === "section"
+      ? typography.lineHeights.relaxed
+      : typography.lineHeights.normal;
   return (
-    <Text style={[styles.textLine, color ? { color } : null, bold && styles.textBold]}>
+    <Text style={[styles.textLine, { fontSize: typography.sizes[size], lineHeight }, color ? { color } : null, bold && styles.textBold]}>
       {text}
     </Text>
   );
@@ -162,11 +168,11 @@ export function Row({ label, value, valueColor, icon, onPress }) {
     >
       <View style={styles.rowIcon}>
         {iconName ? (
-          <Icon name={iconName} size={15} color={iconColor} />
+          <Icon name={iconName} size={iconSizes.sm} color={iconColor} />
         ) : isInitial ? (
           <Text style={styles.rowIconText}>{icon}</Text>
         ) : (
-          <Icon name="ellipse" size={8} color={colors.muted} />
+          <Icon name="ellipse" size={iconSizes.xs} color={colors.muted} />
         )}
       </View>
       <Text style={styles.rowLabel}>
@@ -176,7 +182,7 @@ export function Row({ label, value, valueColor, icon, onPress }) {
         symValue ? (
           <Icon
             name={value === "!" ? "alert-circle-outline" : value === "★" ? "star" : "checkmark"}
-            size={16}
+            size={iconSizes.sm}
             color={value === "!" ? colors.amber : colors.green}
           />
         ) : (
@@ -225,7 +231,7 @@ export function Chips({
           : null;
         const isActive = !ok && !tone && label === active;
         const chip = (
-          <View style={[styles.chip, (minTarget || onPressItem) && styles.chipTarget, ok && styles.chipOk, toneStyle, isActive && styles.chipActive]}>
+          <View style={[styles.chip, ok && styles.chipOk, toneStyle, isActive && styles.chipActive]}>
             <Text style={[styles.chipText, ok && styles.chipTextOk, toneText, isActive && styles.chipTextActive]}>
               {label}
             </Text>
@@ -245,12 +251,61 @@ export function Chips({
                 ? { checked: !!isActive, disabled: !!disabled }
                 : { selected: !!isActive, disabled: !!disabled }
             }
-            style={(s) => [s.pressed && styles.pressed, focoVisible(s)]}
+            style={(s) => [styles.chipTarget, s.pressed && styles.pressed, disabled && styles.disabled, focoVisible(s)]}
           >
             {chip}
           </Pressable>
         ) : (
-          <View key={i}>{chip}</View>
+          <View key={i} style={minTarget ? styles.chipTarget : null}>{chip}</View>
+        );
+      })}
+    </View>
+  );
+}
+
+export function SegmentedControl({
+  items = [],
+  active,
+  onPressItem,
+  disabled = false,
+  accessibilityRole = "radio",
+  groupRole = "radiogroup",
+  groupLabel,
+  hintItem,
+}) {
+  return (
+    <View style={styles.segmented} accessibilityRole={groupRole} accessibilityLabel={groupLabel}>
+      {items.map((item, index) => {
+        const label = typeof item === "object" && item !== null ? item.label : item;
+        const isActive = label === active;
+        const itemDisabled = disabled || !onPressItem;
+        return (
+          <Pressable
+            key={index}
+            onPress={() => onPressItem?.(label)}
+            disabled={itemDisabled}
+            hitSlop={{ top: 2, bottom: 2 }}
+            accessibilityRole={accessibilityRole}
+            accessibilityLabel={label}
+            accessibilityHint={hintItem}
+            accessibilityState={
+              accessibilityRole === "radio"
+                ? { checked: !!isActive, disabled: !!itemDisabled }
+                : { selected: !!isActive, disabled: !!itemDisabled }
+            }
+            style={(state) => [
+              styles.segmentOption,
+              state.pressed && styles.pressed,
+              itemDisabled && styles.disabled,
+              focoVisible(state),
+            ]}
+          >
+            <View style={[styles.segmentSurface, isActive && styles.segmentSurfaceActive]}>
+              <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
+                {label}
+              </Text>
+            </View>
+          </Pressable>
         );
       })}
     </View>
@@ -263,13 +318,13 @@ export function QuickAction({ icon, label, sub, onPress, variant }) {
   const body = (
     <View style={[styles.qa, prim && styles.qaPrim]}>
       <View style={[styles.qaIcon, prim && styles.qaIconPrim]}>
-        <Icon name={icon} size={16} color={prim ? colors.white : colors.primary} />
+        <Icon name={icon} size={iconSizes.sm} color={prim ? colors.white : colors.primary} />
       </View>
       <View style={styles.qaMain}>
         <Text style={[styles.qaLabel, prim && styles.qaLabelPrim]}>{label}</Text>
         {sub ? <Text style={[styles.qaSub, prim && styles.qaLabelPrim]}>{sub}</Text> : null}
       </View>
-      <Icon name="chevron-forward" size={16} color={prim ? colors.white : colors.muted} />
+      <Icon name="chevron-forward" size={iconSizes.sm} color={prim ? colors.white : colors.muted} />
     </View>
   );
   return onPress ? (
@@ -288,7 +343,7 @@ export function Note({ text, onPress, alerta }) {
       accessibilityRole={alerta && !onPress ? "alert" : undefined}
       accessibilityLiveRegion={alerta ? "assertive" : undefined}
     >
-      <Icon name="warning-outline" size={14} color={colors.amber} style={styles.noteIcon} />
+      <Icon name="warning-outline" size={iconSizes.sm} color={colors.amber} style={styles.noteIcon} />
       <Text style={styles.noteText}>{text}</Text>
     </View>
   );
@@ -391,7 +446,9 @@ export function InputField({
   onSubmitEditing,
   accessibilityLabel,
   editable = true,
+  error,
 }) {
+  const [focused, setFocused] = useState(false);
   // 3.3.2 Etiquetas o instrucciones: `label` visible sobre el campo (el placeholder
   // no sustituye a la etiqueta). 1.3.5 Identificar el propósito: autoComplete/textContentType.
   const nombre = accessibilityLabel || label || placeholder;
@@ -399,9 +456,14 @@ export function InputField({
     return (
       <View>
         {label ? <Text style={styles.inputLabel}>{label}</Text> : null}
-        <View style={styles.input}>
+        <View style={[
+          styles.input,
+          focused && editable && styles.inputFocused,
+          error && styles.inputError,
+          !editable && styles.disabled,
+        ]}>
           <TextInput
-            style={styles.inputLive}
+            style={[styles.inputLive, !editable && styles.inputDisabled]}
             placeholder={placeholder}
             placeholderTextColor={colors.muted}
             value={value}
@@ -414,10 +476,14 @@ export function InputField({
             textContentType={textContentType}
             returnKeyType={returnKeyType}
             onSubmitEditing={onSubmitEditing}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             editable={editable}
             accessibilityLabel={nombre}
+            accessibilityState={{ disabled: !editable }}
           />
         </View>
+        {error ? <Text style={styles.inputErrorText} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
       </View>
     );
   }
@@ -431,7 +497,7 @@ export function InputField({
 export function EmptyState({ title, sub }) {
   return (
     <View style={styles.empty} accessible accessibilityLabel={etiqueta(title, sub)}>
-      <Icon name="leaf-outline" size={32} color={colors.muted} />
+      <Icon name="leaf-outline" size={iconSizes.xl} color={colors.muted} />
       <Text style={styles.emptyTitle}>{title}</Text>
       {sub ? <Text style={styles.emptySub}>{sub}</Text> : null}
     </View>
@@ -448,7 +514,7 @@ export function Loading({ text }) {
       accessibilityState={{ busy: true }}
       accessibilityLiveRegion="polite"
     >
-      <Icon name="hourglass-outline" size={24} color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.primary} />
       <Text style={styles.loadingText}>{text || "Cargando…"}</Text>
     </View>
   );
@@ -461,7 +527,7 @@ export function ErrorState({ text, onRetry }) {
       accessibilityRole={onRetry ? undefined : "alert"}
       accessibilityLiveRegion="assertive"
     >
-      <Icon name="cloud-offline-outline" size={28} color={colors.red} />
+      <Icon name="cloud-offline-outline" size={iconSizes.lg} color={colors.red} />
       <Text style={styles.errorText}>{text || "Algo salió mal cargando los datos."}</Text>
       {onRetry ? <Text style={styles.errorRetry}>Tocar para reintentar</Text> : null}
     </View>
@@ -504,7 +570,7 @@ export function LinkText({ label, align, onPress }) {
       accessibilityRole="link"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !onPress }}
-      style={(s) => [styles.linkBtn, focoVisible(s)]}
+      style={(s) => [styles.linkBtn, s.pressed && styles.pressed, !onPress && styles.disabled, focoVisible(s)]}
     >
       <Text style={[styles.link, { textAlign: String(align || "left").toLowerCase() }]}>{label}</Text>
     </Pressable>
@@ -529,7 +595,7 @@ function PhotoPlaceholder({ height, imagen }) {
   }
   return (
     <View style={[styles.photoPh, { height }]}>
-      <Icon name="restaurant-outline" size={46} color={colors.primary} />
+      <Icon name="restaurant-outline" size={iconSizes.hero} color={colors.primary} />
       <Text style={styles.photoPhText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">Foto de la receta</Text>
     </View>
   );
@@ -553,7 +619,7 @@ export function PhotoCard({ imagen, title, sub, price, time, status, statusTone,
             <View style={[styles.pillOk, warn && styles.pillWarn]}>
               <Icon
                 name={warn ? "alert-circle-outline" : "checkmark"}
-                size={12}
+                size={iconSizes.xs}
                 color={warn ? colors.amber : colors.green}
               />
               <Text style={[styles.pillOkText, warn && styles.pillWarnText]}>{status}</Text>
@@ -565,7 +631,7 @@ export function PhotoCard({ imagen, title, sub, price, time, status, statusTone,
         </View>
         {time ? (
           <View style={styles.metaRow}>
-            <Icon name="time-outline" size={12} color={colors.muted} />
+            <Icon name="time-outline" size={iconSizes.xs} color={colors.muted} />
             <Text style={styles.photoTime}>{time}</Text>
           </View>
         ) : null}
@@ -581,28 +647,40 @@ export function PhotoCard({ imagen, title, sub, price, time, status, statusTone,
   );
 }
 
-export function Hero({ imagen, title, price, time }) {
+export function Hero({ imagen, title, price, time, meta, metaIcon }) {
   return (
     <View
       style={styles.hero}
       accessible
-      accessibilityLabel={etiqueta(title, time, price ? `${price} por porción` : null)}
+      accessibilityLabel={etiqueta(title, time, meta, price ? `${price} por porción` : null)}
     >
-      <PhotoPlaceholder height={230} imagen={imagen} />
-      {time ? (
-        <View style={[styles.pill, styles.pillTime]}>
-          <Icon name="time-outline" size={12} color={colors.text} />
-          <Text style={styles.pillTimeText}>{time}</Text>
-        </View>
-      ) : null}
-      {price ? (
-        <View style={[styles.pill, styles.pillPrice]}>
-          <Text style={styles.pillPriceText}>{price} /poc.</Text>
-        </View>
-      ) : null}
-      {title ? (
-        <View style={styles.heroScrim}>
-          <Text style={styles.heroTitle}>{title}</Text>
+      <View style={styles.heroImage}>
+        <PhotoPlaceholder height={layout.recipeHeroPhotoHeight} imagen={imagen} />
+        {title ? (
+          <View style={styles.heroScrim}>
+            <Text style={styles.heroTitle}>{title}</Text>
+          </View>
+        ) : null}
+      </View>
+      {time || price || meta ? (
+        <View style={styles.heroMeta}>
+          {time ? (
+            <View style={styles.pill}>
+              <Icon name="time-outline" size={iconSizes.xs} color={colors.text} />
+              <Text style={styles.pillTimeText}>{time}</Text>
+            </View>
+          ) : null}
+          {price ? (
+            <View style={styles.pill}>
+              <Text style={styles.pillPriceText}>{price} /poc.</Text>
+            </View>
+          ) : null}
+          {meta ? (
+            <View style={styles.heroDetails}>
+              <Icon name={metaIcon || "restaurant-outline"} size={iconSizes.xs} color={colors.muted} />
+              <Text style={styles.heroDetailsText}>{meta}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -612,7 +690,7 @@ export function Hero({ imagen, title, price, time }) {
 export function Heart({ activo, onPress, style }) {
   const body = (
     <View style={styles.heart}>
-      <Icon name={activo ? "heart" : "heart-outline"} size={20} color={activo ? colors.red : colors.muted} />
+      <Icon name={activo ? "heart" : "heart-outline"} size={iconSizes.md} color={activo ? colors.red : colors.muted} />
     </View>
   );
   if (!onPress) return <View style={style}>{body}</View>;
@@ -634,7 +712,7 @@ export function CheckCircle({ title }) {
   return (
     <View style={styles.checkBox} accessible accessibilityLabel={title} accessibilityLiveRegion="polite">
       <View style={styles.checkCircle}>
-        <Icon name="checkmark" size={30} color={colors.white} />
+        <Icon name="checkmark" size={iconSizes.lg} color={colors.white} />
       </View>
       <Text style={styles.checkTitle}>{title}</Text>
     </View>
@@ -692,7 +770,7 @@ export function EditStepper({ label, qty, onChange }) {
   );
 }
 
-export function CameraView({ modo = "Boleta", hint, onPress }) {
+export function CameraView({ modo = "Boleta", hint, onPress, disabled = false }) {
   // El modo (Boleta / Lista) se elige en la pantalla que usa el componente
   // (ver DES-04), así evitamos duplicar los chips dentro del visor.
   const body = (
@@ -711,7 +789,12 @@ export function CameraView({ modo = "Boleta", hint, onPress }) {
     </View>
   );
   return onPress ? (
-    <Tappable onPress={onPress} label={"Tomar foto"}>
+    <Tappable
+      onPress={onPress}
+      label="Tomar foto"
+      hint={disabled ? "Disponible cuando termine el procesamiento de la foto." : undefined}
+      disabled={disabled}
+    >
       {body}
     </Tappable>
   ) : (
@@ -723,7 +806,7 @@ export function Logo({ tagline }) {
   return (
     <View style={styles.logoBox} accessible accessibilityRole="header" accessibilityLabel={etiqueta("Haymax", tagline)}>
       <View style={styles.logoMark}>
-        <Icon name="restaurant-outline" size={40} color={colors.primary} />
+        <Icon name="restaurant-outline" size={iconSizes.hero} color={colors.primary} />
       </View>
       <Text style={styles.logoName}>Haymax</Text>
       {tagline ? <Text style={styles.logoTag}>{tagline}</Text> : null}
@@ -732,10 +815,11 @@ export function Logo({ tagline }) {
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.85 },
-  greetBox: { marginBottom: 8 },
-  greetTitle: { fontSize: 23, fontWeight: typography.weights.bold, color: colors.text },
-  greetSub: { fontSize: typography.sizes.body, color: colors.sub, marginTop: 2 },
+  pressed: { opacity: interaction.pressedOpacity },
+  disabled: { opacity: interaction.disabledOpacity },
+  greetBox: { marginBottom: spacing.sm },
+  greetTitle: { fontSize: typography.sizes.title, fontWeight: typography.weights.bold, color: colors.text },
+  greetSub: { fontSize: typography.sizes.body, color: colors.sub, marginTop: spacing.xxs },
 
   header: {
     backgroundColor: colors.primaryLight,
@@ -746,41 +830,41 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
     borderBottomLeftRadius: radius.header,
     borderBottomRightRadius: radius.header,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
-  headerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 16, fontWeight: typography.weights.bold, color: colors.white },
-  headerIcons: { flexDirection: "row", gap: 14 },
+  headerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.badge },
+  avatar: { width: layout.avatarHeader, height: layout.avatarHeader, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: typography.sizes.label, fontWeight: typography.weights.bold, color: colors.white },
+  headerIcons: { flexDirection: "row", gap: spacing.field },
   headerBtn: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: "center", justifyContent: "center" },
-  badge: { position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  badgeText: { fontSize: 11, fontWeight: typography.weights.bold, color: colors.white },
+  badge: { position: "absolute", top: spacing.xxs, right: 0, minWidth: layout.badgeMinSize, height: layout.badgeMinSize, borderRadius: radius.pill, backgroundColor: colors.red, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xs },
+  badgeText: { fontSize: typography.sizes.caption, fontWeight: typography.weights.bold, color: colors.white },
   headerTitle: { fontSize: typography.sizes.header, fontWeight: typography.weights.bold, color: colors.text, lineHeight: typography.lineHeights.header },
   headerSubRow: { flexDirection: "row", alignItems: "center", marginTop: spacing.xs },
   headerSubIcon: { marginRight: spacing.headerIconGap },
   headerSub: { fontSize: typography.sizes.headerSub, color: colors.sub },
 
-  secRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.sm, marginBottom: 6 },
-  secTitle: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text, flex: 1 },
+  secRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.sm, marginBottom: spacing.xs },
+  secTitle: { fontSize: typography.sizes.section, fontWeight: typography.weights.semibold, color: colors.text, flex: 1 },
   secActionBtn: { minHeight: MIN_TARGET, justifyContent: "center" },
   secAction: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.primary },
 
-  textLine: { fontSize: typography.sizes.body, color: colors.sub, lineHeight: 19, marginBottom: 8 },
-  textBold: { fontSize: typography.sizes.title, fontWeight: typography.weights.bold, color: colors.text },
+  textLine: { fontSize: typography.sizes.body, color: colors.sub, lineHeight: typography.lineHeights.normal, marginBottom: spacing.sm },
+  textBold: { fontWeight: typography.weights.bold, color: colors.text },
 
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,
-    padding: 14,
+    padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     ...shadows.card,
   },
   cardMain: { flex: 1 },
-  cardThumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.primaryLight },
+  cardThumb: { width: layout.cardThumb, height: layout.cardThumb, borderRadius: radius.sm, backgroundColor: colors.primaryLight },
   cardTitle: { fontSize: typography.sizes.label, fontWeight: typography.weights.semibold, color: colors.text },
-  cardSub: { fontSize: typography.sizes.small, color: colors.sub, marginTop: 4 },
+  cardSub: { fontSize: typography.sizes.small, color: colors.sub, marginTop: spacing.xs },
   cardRight: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.primary },
 
   row: {
@@ -791,18 +875,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  rowIcon: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: colors.greyBg, alignItems: "center", justifyContent: "center" },
+  rowIcon: { width: layout.iconContainerSm, height: layout.iconContainerSm, borderRadius: radius.sm, backgroundColor: colors.greyBg, alignItems: "center", justifyContent: "center" },
   rowIconText: { fontSize: typography.sizes.small, color: colors.muted },
-  rowLabel: { flex: 1, fontSize: 14, color: colors.text },
-  rowValue: { flexShrink: 1, fontSize: 13, fontWeight: typography.weights.semibold, color: colors.green, maxWidth: 140, textAlign: "right" },
+  rowLabel: { flex: 1, fontSize: typography.sizes.body, color: colors.text },
+  rowValue: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.green, maxWidth: layout.valueMaxWidth, textAlign: "right" },
 
-  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: 4 },
-  chip: { minHeight: layout.chipMinHeight, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: spacing.xs, alignItems: "center", justifyContent: "center", backgroundColor: colors.white, borderWidth: 1, borderColor: colors.borderStrong },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.xs },
+  chip: { minHeight: layout.chipMinHeight, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, alignItems: "center", justifyContent: "center", backgroundColor: colors.white, borderWidth: borders.thin, borderColor: colors.border },
   touchTarget: { minHeight: MIN_TARGET, minWidth: MIN_TARGET },
-  chipTarget: { minHeight: MIN_TARGET, minWidth: MIN_TARGET, paddingVertical: spacing.sm },
+  chipTarget: { minHeight: MIN_TARGET, minWidth: MIN_TARGET, justifyContent: "center", alignItems: "center" },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipOk: { backgroundColor: colors.greenBg, borderColor: colors.greenBg },
-  chipText: { fontSize: typography.sizes.small, color: colors.text },
+  chipText: { fontSize: typography.sizes.label, fontWeight: typography.weights.medium, color: colors.text },
   chipTextActive: { color: colors.white, fontWeight: typography.weights.semibold },
   chipTextOk: { color: colors.green },
   chipGreen: { backgroundColor: colors.greenBg, borderColor: colors.greenBg },
@@ -811,123 +895,135 @@ const styles = StyleSheet.create({
   chipTextGreen: { color: colors.green, fontWeight: typography.weights.semibold },
   chipTextAmber: { color: colors.amber, fontWeight: typography.weights.semibold },
   chipTextRed: { color: colors.red, fontWeight: typography.weights.semibold },
+  segmented: { alignSelf: "stretch", width: "100%", flexDirection: "row", alignItems: "stretch", gap: spacing.xxs, padding: spacing.xs, marginBottom: spacing.xs, backgroundColor: colors.primaryLight, borderRadius: radius.segmented },
+  segmentOption: { flex: 1, minWidth: MIN_TARGET, minHeight: layout.controlMinSize, justifyContent: "center", alignItems: "stretch", borderRadius: radius.md },
+  segmentSurface: { flex: 1, minHeight: layout.controlMinSize, paddingHorizontal: spacing.sm, justifyContent: "center", alignItems: "center", borderRadius: radius.md },
+  segmentSurfaceActive: { backgroundColor: colors.white, ...shadows.segmented },
+  segmentText: { fontSize: typography.sizes.label, fontWeight: typography.weights.medium, color: colors.sub, textAlign: "center" },
+  segmentTextActive: { color: colors.primaryDark, fontWeight: typography.weights.semibold },
 
-  qa: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 12, flexDirection: "row", alignItems: "center", gap: spacing.sm, ...shadows.card },
+  qa: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.sm, ...shadows.card },
   qaPrim: { backgroundColor: colors.primary },
-  qaIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center" },
+  qaIcon: { width: layout.iconContainerSm, height: layout.iconContainerSm, borderRadius: radius.pill, backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center" },
   qaIconPrim: { backgroundColor: colors.primaryDark },
   qaMain: { flex: 1 },
   qaLabel: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.text },
   qaLabelPrim: { color: colors.white },
-  qaSub: { fontSize: typography.sizes.small, color: colors.sub, marginTop: 2 },
+  qaSub: { fontSize: typography.sizes.small, color: colors.sub, marginTop: spacing.xxs },
 
-  note: { backgroundColor: colors.amberBg, borderRadius: radius.lg, padding: 12, flexDirection: "row", gap: 6, alignItems: "flex-start" },
-  noteIcon: { marginTop: 1 },
-  noteText: { fontSize: 11.5, color: colors.amber, lineHeight: 16, flex: 1 },
+  note: { backgroundColor: colors.amberBg, borderRadius: radius.lg, padding: spacing.md, flexDirection: "row", gap: spacing.xs, alignItems: "flex-start" },
+  noteIcon: { marginTop: spacing.micro },
+  noteText: { fontSize: typography.sizes.caption, color: colors.amber, lineHeight: typography.lineHeights.tight, flex: 1 },
 
-  banner: { borderRadius: radius.md, padding: 12, marginBottom: 4 },
+  banner: { borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.xs },
   bannerTitle: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold },
-  bannerSub: { fontSize: 11.5, marginTop: 4, opacity: 0.9 },
+  bannerSub: { fontSize: typography.sizes.small, marginTop: spacing.xs },
 
-  stat: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 16, ...shadows.card },
+  stat: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, ...shadows.card },
   statEyebrow: { fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold, color: colors.muted, textTransform: "uppercase", marginBottom: spacing.xs },
   statTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm },
   statValue: { flexShrink: 1, fontSize: typography.sizes.hero, fontWeight: typography.weights.bold, color: colors.primary },
-  statLabel: { fontSize: typography.sizes.small, color: colors.sub, marginTop: 6 },
-  statDelta: { flexShrink: 1, paddingTop: spacing.xs, fontSize: 14, fontWeight: typography.weights.bold, color: colors.green },
+  statLabel: { fontSize: typography.sizes.small, color: colors.sub, marginTop: spacing.headerIconGap },
+  statDelta: { flexShrink: 1, paddingTop: spacing.xs, fontSize: typography.sizes.body, fontWeight: typography.weights.bold, color: colors.green },
 
-  balance: { backgroundColor: colors.greenBg, borderRadius: radius.lg, padding: 14 },
+  balance: { backgroundColor: colors.greenBg, borderRadius: radius.lg, padding: spacing.md },
   balanceTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: spacing.xs },
-  balanceLabel: { flexShrink: 1, fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold, color: colors.green, letterSpacing: 0.7 },
-  balancePct: { flexShrink: 1, fontSize: 13, fontWeight: typography.weights.bold, color: colors.green },
-  balanceText: { fontSize: typography.sizes.small, color: colors.text, marginTop: 8, lineHeight: 17 },
-  balanceLink: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.green, marginTop: 8 },
+  balanceLabel: { flexShrink: 1, fontSize: typography.sizes.caption, fontWeight: typography.weights.semibold, color: colors.green, letterSpacing: typography.tracking.subtle },
+  balancePct: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.bold, color: colors.green },
+  balanceText: { fontSize: typography.sizes.small, color: colors.text, marginTop: spacing.sm, lineHeight: typography.lineHeights.normal },
+  balanceLink: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.green, marginTop: spacing.sm },
 
-  radio: { backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: 14, flexDirection: "row", gap: spacing.sm, marginBottom: 4 },
-  radioOn: { borderColor: colors.primary, borderWidth: 1.8 },
-  radioDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.6, borderColor: colors.muted, marginTop: 2, alignItems: "center", justifyContent: "center" },
+  radio: { backgroundColor: colors.white, borderRadius: radius.md, borderWidth: borders.thin, borderColor: colors.borderStrong, padding: spacing.md, flexDirection: "row", gap: spacing.sm, marginBottom: spacing.xs },
+  radioOn: { borderColor: colors.primary, borderWidth: borders.medium },
+  radioDot: { width: layout.radioDot, height: layout.radioDot, borderRadius: radius.pill, borderWidth: borders.medium, borderColor: colors.muted, marginTop: spacing.xxs, alignItems: "center", justifyContent: "center" },
   radioDotOn: { borderColor: colors.primary, backgroundColor: colors.primary },
-  radioDotInner: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  radioDotInner: { width: layout.radioDotInner, height: layout.radioDotInner, borderRadius: radius.pill, backgroundColor: colors.white },
   radioMain: { flex: 1 },
-  radioTitle: { fontSize: 14, fontWeight: typography.weights.semibold, color: colors.text },
-  radioSub: { fontSize: 11.5, color: colors.sub, marginTop: 4 },
+  radioTitle: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.text },
+  radioSub: { fontSize: typography.sizes.small, color: colors.sub, marginTop: spacing.xs },
 
-  inputLabel: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.text, marginBottom: 6 },
-  input: { minHeight: MIN_TARGET, borderRadius: radius.md, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.borderStrong, justifyContent: "center", paddingHorizontal: 14 },
+  inputLabel: { fontSize: typography.sizes.label, fontWeight: typography.weights.semibold, color: colors.text, marginBottom: spacing.headerIconGap },
+  input: { minHeight: layout.fieldMinHeight, borderRadius: radius.md, backgroundColor: colors.field, borderWidth: borders.thin, borderColor: colors.borderStrong, justifyContent: "center", paddingHorizontal: spacing.md },
+  inputFocused: { borderColor: colors.primary, borderWidth: borders.medium },
+  inputError: { borderColor: colors.red, borderWidth: borders.medium },
+  inputErrorText: { fontSize: typography.sizes.caption, color: colors.red, marginTop: spacing.xs },
   inputText: { fontSize: typography.sizes.body, color: colors.muted },
-  inputLive: { fontSize: typography.sizes.body, color: colors.text, paddingVertical: 0 },
+  inputLive: { fontSize: typography.sizes.body, color: colors.text, paddingVertical: spacing.none },
+  inputDisabled: { color: colors.muted },
 
-  empty: { minHeight: layout.emptyStateMinHeight, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.field, alignItems: "center", justifyContent: "center", padding: spacing.md, gap: spacing.sm },
+  empty: { minHeight: layout.emptyStateMinHeight, borderRadius: radius.lg, borderWidth: borders.thin, borderColor: colors.borderStrong, backgroundColor: colors.field, alignItems: "center", justifyContent: "center", padding: spacing.md, gap: spacing.sm },
   emptyTitle: { fontSize: typography.sizes.body, color: colors.sub, textAlign: "center" },
-  emptySub: { fontSize: typography.sizes.small, color: colors.muted, textAlign: "center", marginTop: 6 },
+  emptySub: { fontSize: typography.sizes.small, color: colors.muted, textAlign: "center", marginTop: spacing.headerIconGap },
 
-  loading: { alignItems: "center", justifyContent: "center", paddingVertical: 48, gap: spacing.sm },
+  loading: { alignItems: "center", justifyContent: "center", paddingVertical: spacing.xxl, gap: spacing.sm },
   loadingText: { fontSize: typography.sizes.body, color: colors.sub },
 
   errorBox: { backgroundColor: colors.redBg, borderRadius: radius.lg, padding: spacing.md, alignItems: "center", gap: spacing.sm },
   errorText: { fontSize: typography.sizes.body, color: colors.red, textAlign: "center" },
   errorRetry: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.red, textDecorationLine: "underline" },
 
-  prog: { marginBottom: 4 },
+  prog: { marginBottom: spacing.xs },
   progTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: spacing.xs },
-  progLabel: { flexShrink: 1, fontSize: 14, fontWeight: typography.weights.semibold, color: colors.text },
-  progRight: { flexShrink: 1, fontSize: 13, fontWeight: typography.weights.semibold, color: colors.green, textAlign: "right" },
-  progTrack: { height: 8, borderRadius: 4, backgroundColor: colors.track, marginTop: 8, overflow: "hidden" },
-  progFill: { height: 8, borderRadius: 4, backgroundColor: colors.green },
+  progLabel: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.text },
+  progRight: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.green, textAlign: "right" },
+  progTrack: { height: layout.progressTrackHeight, borderRadius: radius.pill, backgroundColor: colors.track, marginTop: spacing.sm, overflow: "hidden" },
+  progFill: { height: layout.progressTrackHeight, borderRadius: radius.pill, backgroundColor: colors.green },
 
   linkBtn: { minHeight: MIN_TARGET, justifyContent: "center" },
-  link: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.primary, paddingVertical: 4, marginBottom: 4 },
+  link: { fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.primary, paddingVertical: spacing.xs, marginBottom: spacing.xs },
 
   photoCard: { backgroundColor: colors.white, borderRadius: radius.lg, overflow: "hidden", ...shadows.card },
-  photoPh: { backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center", gap: 6 },
+  photoPh: { backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center", gap: spacing.headerIconGap },
   photoImg: { width: "100%", backgroundColor: colors.primaryLight },
   photoPhText: { fontSize: typography.sizes.small, color: colors.primary },
-  photoBody: { padding: 14, gap: 6 },
+  photoBody: { padding: spacing.md, gap: spacing.headerIconGap },
   photoTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
-  photoTitle: { flex: 1, minWidth: 0, fontSize: 17, fontWeight: typography.weights.bold, color: colors.text },
+  photoTitle: { flex: 1, minWidth: 0, fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text },
   photoPrice: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.primary },
   photoSub: { fontSize: typography.sizes.small, color: colors.sub },
   photoBottom: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: spacing.xs },
   photoCta: { flexShrink: 1, fontSize: typography.sizes.body, fontWeight: typography.weights.semibold, color: colors.primary },
   photoTime: { flexShrink: 1, fontSize: typography.sizes.caption, color: colors.muted },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  pillOk: { backgroundColor: colors.greenBg, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: spacing.xs, minHeight: layout.pillMinHeight, justifyContent: "center", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  pillOk: { backgroundColor: colors.greenBg, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, minHeight: layout.pillMinHeight, justifyContent: "center", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   pillOkText: { fontSize: typography.sizes.caption, color: colors.green, fontWeight: typography.weights.semibold },
   pillWarn: { backgroundColor: colors.amberBg },
   pillWarnText: { color: colors.amber },
 
-  hero: { borderRadius: radius.lg, overflow: "hidden", marginBottom: 4 },
-  heart: { width: MIN_TARGET, height: MIN_TARGET, borderRadius: 19, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", ...shadows.card },
-  pill: { position: "absolute", borderRadius: radius.pill, paddingHorizontal: 12, height: 26, justifyContent: "center", backgroundColor: colors.white, flexDirection: "row", alignItems: "center", gap: 4 },
-  pillTime: { top: 12, left: 12 },
+  hero: { borderRadius: radius.lg, overflow: "hidden", marginBottom: spacing.xs, backgroundColor: colors.white },
+  heroImage: { position: "relative" },
+  heart: { width: MIN_TARGET, height: MIN_TARGET, borderRadius: radius.pill, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", ...shadows.card },
+  heroMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  heroDetails: { minHeight: layout.pillMinHeight, flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  heroDetailsText: { fontSize: typography.sizes.body, color: colors.sub },
+  pill: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, minHeight: layout.pillMinHeight, justifyContent: "center", backgroundColor: colors.field, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   pillTimeText: { fontSize: typography.sizes.caption, color: colors.text },
-  pillPrice: { bottom: 56, right: 12, height: 30 },
   pillPriceText: { fontSize: typography.sizes.small, fontWeight: typography.weights.semibold, color: colors.primary },
-  heroScrim: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 14, backgroundColor: "rgba(0,0,0,0.45)" },
-  heroTitle: { fontSize: 18, fontWeight: typography.weights.bold, color: colors.white },
+  heroScrim: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.md, backgroundColor: colors.backdrop },
+  heroTitle: { fontSize: typography.sizes.title, fontWeight: typography.weights.bold, color: colors.white },
 
-  checkBox: { alignItems: "center", gap: spacing.sm, marginBottom: 4 },
-  checkCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.green, alignItems: "center", justifyContent: "center" },
-  checkTitle: { fontSize: 17, fontWeight: typography.weights.bold, color: colors.text, textAlign: "center" },
+  checkBox: { alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs },
+  checkCircle: { width: layout.statusMark, height: layout.statusMark, borderRadius: radius.pill, backgroundColor: colors.green, alignItems: "center", justifyContent: "center" },
+  checkTitle: { fontSize: typography.sizes.subtitle, fontWeight: typography.weights.bold, color: colors.text, textAlign: "center" },
 
-  stepper: { minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.white, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
-  stepperLabel: { fontSize: 14, color: colors.text },
+  stepper: { minHeight: MIN_TARGET, borderRadius: radius.md, borderWidth: borders.thin, borderColor: colors.borderStrong, backgroundColor: colors.white, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.sm },
+  stepperLabel: { fontSize: typography.sizes.body, color: colors.text },
   stepperRight: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  stepperQty: { fontSize: 15, fontWeight: typography.weights.bold, color: colors.primary },
-  stepperBtns: { fontSize: 15, fontWeight: typography.weights.bold, color: colors.primary },
+  stepperQty: { fontSize: typography.sizes.label, fontWeight: typography.weights.bold, color: colors.primary },
+  stepperBtns: { fontSize: typography.sizes.label, fontWeight: typography.weights.bold, color: colors.primary },
   stepperBtnsRow: { flexDirection: "row" },
   stepperBtn: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: "center", justifyContent: "center" },
 
-  camera: { height: 340, borderRadius: radius.lg, backgroundColor: colors.dark, padding: 16, gap: spacing.md },
-  cameraGuide: { flex: 1, borderRadius: radius.md, borderWidth: 2, borderStyle: "dashed", borderColor: colors.white },
-  cameraHint: { fontSize: typography.sizes.small, color: "#DDDDDD", textAlign: "center" },
-  shutterOuter: { width: 64, height: 64, borderRadius: 32, borderWidth: 4, borderColor: colors.white, alignItems: "center", justifyContent: "center", alignSelf: "center" },
-  shutterInner: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white },
+  camera: { height: layout.cameraFrameHeight, borderRadius: radius.lg, backgroundColor: colors.dark, padding: spacing.md, gap: spacing.md },
+  cameraGuide: { flex: 1, borderRadius: radius.md, borderWidth: borders.medium, borderStyle: "dashed", borderColor: colors.white },
+  cameraHint: { fontSize: typography.sizes.small, color: colors.white, textAlign: "center" },
+  shutterOuter: { width: layout.cameraShutter, height: layout.cameraShutter, borderRadius: radius.pill, borderWidth: borders.medium, borderColor: colors.white, alignItems: "center", justifyContent: "center", alignSelf: "center" },
+  shutterInner: { width: layout.cameraShutterInner, height: layout.cameraShutterInner, borderRadius: radius.pill, backgroundColor: colors.white },
 
   logoBox: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.lg },
-  logoMark: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  logoName: { fontSize: 34, fontWeight: typography.weights.bold, color: colors.primary },
+  logoMark: { width: layout.logoMark, height: layout.logoMark, borderRadius: radius.pill, backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
+  logoName: { fontSize: typography.sizes.hero, fontWeight: typography.weights.bold, color: colors.primary },
   logoTag: { fontSize: typography.sizes.body, color: colors.sub, textAlign: "center", paddingHorizontal: spacing.lg },
 
-  fab: { position: "absolute", right: spacing.md, bottom: spacing.md, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", ...shadows.fab },
+  fab: { position: "absolute", right: spacing.md, bottom: spacing.md, width: layout.fab, height: layout.fab, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", ...shadows.fab },
 });
